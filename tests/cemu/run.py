@@ -40,13 +40,11 @@ def crc32c(data):
 
 def build_app():
     subprocess.run(["make", "-C", str(APP)], check=True, capture_output=True)
-    r = subprocess.run(["make", "-C", str(APP), "CEAGLE_TEST=1", "OBJDIR=tests/cemu/build/obj", "BINDIR=tests/cemu/build/bin"],
+    r = subprocess.run(["make", "-C", str(APP), "CEAGLE_TEST=1", f"SERVER={SERVER}", "OBJDIR=tests/cemu/build/obj", "BINDIR=tests/cemu/build/bin"],
                        capture_output=True, text=True)
     if r.returncode:
         sys.stderr.write(r.stdout[-3000:] + r.stderr[-3000:])
         raise SystemExit("build failed")
-    settings = b"\xce" + SERVER.encode().ljust(64, b"\0") + b"\0"
-    f.write(BUILD, "CEAGLECF.8xv", f.APPVAR, b"CEAGLECF", f.sized(settings), True)
 
 
 def build_api():
@@ -64,7 +62,7 @@ def reset_database():
 
 
 def config(scenario):
-    files = [str(BUILD / "bin/CEAGLE.8xp"), str(LWIP / "clibs.8xg"), str(BUILD / "CEAGLECF.8xv")]
+    files = [str(BUILD / "bin/CEAGLE.8xp"), str(LWIP / "clibs.8xg")]
     files += [str(LWIP / n) for n in ["lwIPINST.8xp", "lwip.8xv", "lwIPCERT.8xv"]]
     files += [str(p) for p in sorted(LWIP.glob("LWIP.[0-9].8xv"))]
     extra = scenario.get("files", [])

@@ -31,14 +31,11 @@ void store_load_settings(void)
 {
   uint8_t h = ti_Open(SETTINGS_APPVAR, "r");
   uint8_t magic = 0;
-  strcpy(settings.server, DEFAULT_SERVER);
   settings.prereleases = false;
   if (!h) return;
   if (ti_GetSize(h) == 1 + sizeof(settings) && ti_Read(&magic, 1, 1, h) == 1 && magic == SETTINGS_MAGIC) {
     settings_t loaded;
-    if (ti_Read(&loaded, sizeof(loaded), 1, h) == 1 && memchr(loaded.server, 0, SERVER_SIZE) &&
-        !strncmp(loaded.server, "http", 4))
-      settings = loaded;
+    if (ti_Read(&loaded, sizeof(loaded), 1, h) == 1) settings = loaded;
   }
   ti_Close(h);
 }

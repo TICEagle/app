@@ -32,8 +32,7 @@ void show_net_error(const char *title, uint8_t result)
 {
   switch (result) {
   case NET_E_CONNECT:
-    text_format(text, TEXT_SIZE, "Can't reach %s (%s). Check the connection and the server address in Settings.",
-                settings.server, net_message);
+    text_format(text, TEXT_SIZE, "Can't reach %s (%s). Check the connection.", APP_SERVER, net_message);
     break;
   case NET_E_HTTP: text_format(text, TEXT_SIZE, "%s", net_message); break;
   case NET_E_CANCEL: strcpy(text, "Stopped."); break;

@@ -32,7 +32,7 @@ The five labels at the bottom of the screen belong to the five keys under the sc
 | Review | up and down to look through the projects an install needs, enter to install, clear to cancel |
 | Installed | enter to update the selected project, del to uninstall it, zoom (labelled Find) to look for programs you sent yourself, clear to go back |
 | Found | up and down to choose, enter to let CEagle keep track of that program, clear to go back |
-| Settings | up and down to choose, enter to change the server address or to turn pre-releases on and off |
+| Settings | enter to turn pre-releases on and off |
 
 In a text field, alpha switches between letters and digits, del erases, enter confirms and clear empties the field or cancels. Clear also stops a download at any moment.
 

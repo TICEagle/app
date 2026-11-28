@@ -134,7 +134,7 @@ uint8_t net_get(const char *path, net_sink_t sink, void *arg, uint32_t expected,
   http_init(&http);
   if (!started) return fail("the network is not running");
   if (!network_ready()) return fail("no network address yet");
-  if (!http_server(settings.server, host, &port)) return fail("the server address is not valid");
+  if (!http_server(APP_SERVER, host, &port)) return fail("the server address is not valid");
   if (!(length = http_request(request, sizeof(request), host, port, path))) return fail("the address is too long");
   if (!(sock = lwip_socket_create(LWIP_SOCKET_TCP, LWIP_NETIF_ANY, NULL, TIMEOUT_MS)))
     return fail("out of network memory");

@@ -8,13 +8,9 @@
 #include "db.h"
 #include "dl.h"
 
-#define SERVER_SIZE 64
-#define DEFAULT_SERVER "http://ceagle.cc"
-
 enum { STORE_DB_EMPTY, STORE_DB_OK, STORE_DB_DAMAGED };
 
 typedef struct {
-  char server[SERVER_SIZE];
   bool prereleases;
 } settings_t;
 
