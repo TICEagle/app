@@ -23,13 +23,13 @@
 #define SWITCH_W 24
 
 static const uint16_t palette[C_COUNT] = {
-    gfx_RGBTo1555(12, 16, 19),    gfx_RGBTo1555(22, 28, 32),    gfx_RGBTo1555(44, 51, 56),
-    gfx_RGBTo1555(152, 160, 165), gfx_RGBTo1555(228, 232, 235), gfx_RGBTo1555(22, 38, 49),
-    gfx_RGBTo1555(239, 242, 245), gfx_RGBTo1555(24, 46, 52),    gfx_RGBTo1555(78, 204, 211),
-    gfx_RGBTo1555(118, 207, 138), gfx_RGBTo1555(243, 189, 92),  gfx_RGBTo1555(251, 129, 122),
-    gfx_RGBTo1555(146, 185, 248), gfx_RGBTo1555(30, 57, 61),    gfx_RGBTo1555(38, 58, 48),
-    gfx_RGBTo1555(60, 55, 40),    gfx_RGBTo1555(62, 44, 45),    gfx_RGBTo1555(43, 54, 68),
-    gfx_RGBTo1555(5, 18, 19),
+    gfx_RGBTo1555(16, 16, 18),    gfx_RGBTo1555(25, 25, 27),    gfx_RGBTo1555(40, 41, 43),
+    gfx_RGBTo1555(153, 155, 160), gfx_RGBTo1555(231, 232, 234), gfx_RGBTo1555(25, 25, 27),
+    gfx_RGBTo1555(231, 232, 234), gfx_RGBTo1555(33, 34, 36),    gfx_RGBTo1555(130, 185, 242),
+    gfx_RGBTo1555(118, 199, 136), gfx_RGBTo1555(227, 182, 103), gfx_RGBTo1555(240, 127, 119),
+    gfx_RGBTo1555(138, 181, 227), gfx_RGBTo1555(33, 41, 52),    gfx_RGBTo1555(31, 43, 36),
+    gfx_RGBTo1555(48, 41, 31),    gfx_RGBTo1555(50, 33, 33),    gfx_RGBTo1555(34, 41, 49),
+    gfx_RGBTo1555(11, 23, 35),
 };
 
 static const uint8_t dimmed[C_COUNT] = {
@@ -181,7 +181,7 @@ void ui_screen(const char *title, const char *right)
   ui_fill(0, 0, UI_WIDTH, UI_HEIGHT, C_BG);
   ui_fill(0, 0, UI_WIDTH, UI_HEADER, C_BAR);
   ui_fill(0, UI_HEADER - 1, UI_WIDTH, 1, C_LINE);
-  x += ui_bold(x, TEXT_DROP, C_ACCENT, BRAND, UI_WIDTH) + BRAND_GAP;
+  x += ui_bold(x, TEXT_DROP, C_FG, BRAND, UI_WIDTH) + BRAND_GAP;
   int right_w = right ? ui_width(right) : 0;
   if (right) ui_text(UI_WIDTH - UI_PAD - right_w, TEXT_DROP, C_MUTED, right, right_w);
   if (title) ui_text(x, TEXT_DROP, C_ON_BAR, title, UI_WIDTH - x - right_w - 2 * UI_PAD);
