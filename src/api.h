@@ -14,12 +14,17 @@
 #define NAME_SIZE 65
 #define OWNER_SIZE 25
 #define SUMMARY_SIZE 201
+#define NOTES_SIZE 257
 #define MESSAGE_SIZE 120
 #define FILENAME_MAX_LENGTH 64
 #define PLAN_MAX_PROJECTS 64
 #define PLAN_MAX_FILES 96
 #define URL_PATH_SIZE 160
 #define PLAN_POOL_SIZE (PLAN_MAX_FILES * (FILENAME_MAX_LENGTH + 1))
+#define SCAN_MAX 128
+#define LOOKUP_BATCH 8
+#define LOOKUP_PATH "/api/v1/lookup?sha256="
+#define LOOKUP_PATH_SIZE (sizeof(LOOKUP_PATH) + LOOKUP_BATCH * (2 * SHA_SIZE + 1))
 
 enum { KIND_UNKNOWN, KIND_BASIC, KIND_ASM, KIND_LIBRARY, KIND_APPVAR };
 
@@ -79,6 +84,7 @@ typedef struct {
   char name[NAME_SIZE];
   char owner[OWNER_SIZE];
   char summary[SUMMARY_SIZE];
+  char notes[NOTES_SIZE];
   char latest[VERSION_MAX + 1];
   uint8_t kind;
   uint8_t caps;
@@ -115,6 +121,7 @@ typedef struct {
   uint32_t download_bytes;
   uint8_t downloads;
   uint8_t replace_asks;
+  bool adopting;
   char problem[VAR_DISPLAY_SIZE + SLUG_MAX + 2];
   plan_project_t projects[PLAN_MAX_PROJECTS];
   plan_file_t files[PLAN_MAX_FILES];
@@ -140,6 +147,25 @@ typedef struct {
   update_t current;
 } updates_t;
 
+typedef struct {
+  uint8_t type;
+  uint8_t name[VAR_NAME_SIZE];
+  uint8_t sha256[SHA_SIZE];
+  char slug[SLUG_MAX + 1];
+  char version[VERSION_MAX + 1];
+} match_t;
+
+typedef struct {
+  match_t items[SCAN_MAX];
+  uint8_t count;
+  uint8_t start;
+  uint8_t answers;
+  uint8_t seen;
+  bool full;
+  match_t current;
+  char path[LOOKUP_PATH_SIZE];
+} scan_t;
+
 uint8_t cap_bit(const char *name);
 uint8_t kind_parse(const char *name);
 int version_compare(const char *a, const char *b);
@@ -151,5 +177,8 @@ bool api_install(json_t *json, uint8_t event);
 bool api_install_done(plan_t *plan);
 bool api_updates(json_t *json, uint8_t event);
 bool api_error(json_t *json, uint8_t event);
+void api_lookup_path(scan_t *scan);
+bool api_lookup(json_t *json, uint8_t event);
+void api_lookup_keep(scan_t *scan);
 
 #endif

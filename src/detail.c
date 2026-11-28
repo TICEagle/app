@@ -13,10 +13,12 @@
 #define CONTENT_W (UI_WIDTH - 2 * UI_PAD)
 #define STAT_H 30
 #define STAT_PAD 6
+#define RULE 2
 #define CHIP_H 12
 #define CHIP_GAP 4
 #define SECTION_GAP 8
 #define CAPS 8
+#define NOTES_TITLE_SIZE (sizeof("What's new in ") + VERSION_MAX)
 
 detail_t detail;
 
@@ -46,14 +48,14 @@ static int draw_status(int y, uint8_t installed)
   const char *version = installed != DB_NONE ? db.projects[installed].version : "";
   bool newer = installed != DB_NONE && detail.latest[0] && (!version[0] || version_compare(detail.latest, version) > 0);
   if (detail.taken_down) {
-    ui_fill(UI_PAD, y, CONTENT_W, STAT_H, C_BAD_TINT);
+    ui_fill(UI_PAD, y, RULE, STAT_H, C_BAD);
     ui_bold(UI_PAD + STAT_PAD, y + STAT_PAD, C_BAD, "Taken down", CONTENT_W);
-    ui_text(UI_PAD + STAT_PAD, y + STAT_PAD + UI_LINE, C_FG, "This project was removed from CEagle.", CONTENT_W);
+    ui_text(UI_PAD + STAT_PAD, y + STAT_PAD + UI_LINE, C_BAD, "This project was removed from CEagle.", CONTENT_W);
     return y + STAT_H;
   }
-  ui_fill(UI_PAD, y, CONTENT_W, STAT_H, C_SURFACE);
-  stat(UI_PAD + STAT_PAD, y, "Latest", detail.latest[0] ? detail.latest : "No release yet",
-       detail.latest[0] ? C_FG : C_MUTED);
+  ui_fill(UI_PAD, y, CONTENT_W, 1, C_LINE);
+  ui_fill(UI_PAD, y + STAT_H - 1, CONTENT_W, 1, C_LINE);
+  stat(UI_PAD, y, "Latest", detail.latest[0] ? detail.latest : "No release yet", detail.latest[0] ? C_FG : C_MUTED);
   if (installed == DB_NONE) stat(UI_WIDTH / 2, y, "On this calculator", "Not installed", C_MUTED);
   else
     stat(UI_WIDTH / 2, y, newer ? "Update available" : "Installed", version[0] ? version : "Incomplete",
@@ -61,10 +63,10 @@ static int draw_status(int y, uint8_t installed)
   return y + STAT_H;
 }
 
-static void draw_caps(int y)
+static int draw_caps(int y)
 {
   int x = UI_PAD;
-  ui_text(UI_PAD, y, C_MUTED, "CAPABILITIES", CONTENT_W);
+  ui_text(UI_PAD, y, C_MUTED, "Capabilities", CONTENT_W);
   y += UI_LINE + 2;
   for (uint8_t i = 0; i < CAPS; i++) {
     if (!(detail.caps >> i & 1)) continue;
@@ -73,14 +75,27 @@ static void draw_caps(int y)
       x = UI_PAD;
       y += CHIP_H + CHIP_GAP;
     }
-    if (y + CHIP_H > UI_FOOTER - CHIP_GAP) return;
-    x += ui_chip(x, y, TONE_WARN, false, cap_label(i)) + CHIP_GAP;
+    if (y + CHIP_H > UI_FOOTER - CHIP_GAP) return UI_FOOTER;
+    x += ui_cap(x, y, cap_label(i)) + 2 * CHIP_GAP;
   }
+  return y + CHIP_H;
+}
+
+static void notes_title(char *out) { text_format(out, NOTES_TITLE_SIZE, "What's new in %s", detail.latest); }
+
+static void draw_notes(int y)
+{
+  char title[NOTES_TITLE_SIZE];
+  int room = (UI_FOOTER - y - UI_LINE - 2) / UI_LINE;
+  if (room < 1) return;
+  notes_title(title);
+  ui_text(UI_PAD, y, C_MUTED, title, CONTENT_W);
+  ui_wrap(UI_PAD, y + UI_LINE + 2, CONTENT_W, (uint8_t)room, C_FG, detail.notes, false);
 }
 
 static void draw(void)
 {
-  static const char *const labels[5] = {"Install", "Remove", NULL, NULL, "Back"};
+  static const char *const labels[5] = {"Install", "Remove", "Notes", NULL, "Back"};
   const char *footer[5];
   char line[LINE_SIZE];
   uint8_t installed = db_find(&db, detail.slug);
@@ -89,15 +104,16 @@ static void draw(void)
   if (installed != DB_NONE) footer[0] = "Update";
   else footer[1] = NULL;
   if (!detail.latest[0] || detail.taken_down) footer[0] = NULL;
+  if (!detail.notes[0]) footer[2] = NULL;
   ui_screen("Project", detail.slug);
   y += ui_title(UI_PAD, y, detail.name[0] ? detail.name : detail.slug, CONTENT_W) + 4;
-  int x = UI_PAD + ui_chip(UI_PAD, y, TONE_INFO, false, kind_names[detail.kind]) + CHIP_GAP * 2;
-  text_format(line, LINE_SIZE, "by %s", detail.owner);
-  ui_text(x, y + 2, C_MUTED, line, UI_WIDTH - UI_PAD - x);
+  text_format(line, LINE_SIZE, "%s by %s", kind_names[detail.kind], detail.owner);
+  ui_text(UI_PAD, y + 2, C_MUTED, line, CONTENT_W);
   y = draw_status(y + CHIP_H + SECTION_GAP, installed) + SECTION_GAP;
   int room = (UI_FOOTER - y - (detail.caps ? 2 * UI_LINE + CHIP_H : 0)) / UI_LINE;
   if (room > 0) y += ui_wrap(UI_PAD, y, CONTENT_W, (uint8_t)room, C_FG, detail.summary, false) * UI_LINE + SECTION_GAP;
-  if (detail.caps) draw_caps(y);
+  if (detail.caps) y = draw_caps(y) + SECTION_GAP;
+  if (detail.notes[0]) draw_notes(y);
   ui_footer(footer);
 }
 
@@ -113,11 +129,18 @@ void detail_run(const char *slug)
     case sk_Enter:
     case sk_2nd:
     case sk_Yequ:
-      if (detail.latest[0] && !detail.taken_down) install_project(detail.slug, true);
+      if (detail.latest[0] && !detail.taken_down) install_project(detail.slug, true, NULL);
       break;
     case sk_Del:
     case sk_Window:
       if (installed != DB_NONE) uninstall_project(installed, true);
+      break;
+    case sk_Zoom:
+      if (detail.notes[0]) {
+        char title[NOTES_TITLE_SIZE];
+        notes_title(title);
+        ui_message(TONE_INFO, title, detail.notes);
+      }
       break;
     case sk_Clear:
     case sk_Graph:

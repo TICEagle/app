@@ -169,7 +169,7 @@ void test_json(void)
   every_split("{\"a\":1,\"b\":[true,false,null,\"x\"],\"c\":{\"d\":-2.5e+3}}",
               "0O;1na=1;1Ab;2T=true;2F=false;2N=null;2s=x;1Eb;1Oc;2nd=-2.5e+3;1Ec;0E;");
   every_split(" [ ] ", "0A;0E;");
-  every_split("\"\\\"\\\\\\/\\n\\u0041\\u00e9\\u4e2d\"", "0s=\"\\/ A??;");
+  every_split("\"\\\"\\\\\\/\\n\\u0041\\u00e9\\u4e2d\"", "0s=\"\\/\nA??;");
   every_split("\"caf\xc3\xa9 \xe4\xb8\xad\"", "0s=caf? ?;");
   every_split("{\"a_very_long_key_name_over_limit\":1,\"k\":2}", "0O;1n=1;1nk=2;0E;");
   every_split("42", "0n=42;");

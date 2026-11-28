@@ -37,7 +37,7 @@ static void draw(void)
   ui_bold(NAME_X, LIST_Y + ROW_H + 6, C_FG, "Show pre-releases", edge);
   ui_text(NAME_X, LIST_Y + ROW_H + 18, C_MUTED, "Test versions that authors publish early", SWITCH_X - NAME_X - UI_PAD);
   ui_switch(SWITCH_X, LIST_Y + ROW_H + 11, settings.prereleases);
-  ui_text(UI_PAD, INFO_Y, C_MUTED, "THIS CALCULATOR", UI_WIDTH);
+  ui_text(UI_PAD, INFO_Y, C_MUTED, "This calculator", UI_WIDTH);
   draw_stat(INFO_Y + UI_LINE + 4, "Free RAM", "%lu KB", store_free_ram() / KILOBYTE);
   draw_stat(INFO_Y + 2 * UI_LINE + 4, "Free archive", "%lu KB", store_free_archive() / KILOBYTE);
   draw_stat(INFO_Y + 3 * UI_LINE + 4, "Installed projects", "%lu", db.project_count);

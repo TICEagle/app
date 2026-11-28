@@ -8,6 +8,8 @@ TREE_DEPS = 63
 RAM_FILLER = 25000
 HUGE_PARTS = 47
 FILES64 = 63
+NEEDER_NOTES = ("Calls **helper** now.\n\n- Starts faster\n- Fixed a crash when the list is empty\n"
+                "- Works on OS 5.8\n\nThanks to everyone who reported bugs.")
 SUBPROGRAMS = [bytes([ord("Q"), 65 + i // 26, 65 + i % 26]) for i in range(FILES64)]
 
 
@@ -43,6 +45,11 @@ def fixtures():
         "ceagle": FIXTURES / "CEAGLE.8xp",
     }
     fx["user_hello"] = make(b"HELLO", f.PROGRAM, f.basic('Disp "MINE"'), filename="USERHELLO.8xp")
+    fx["hello2"] = make(b"HELLO", f.PROGRAM, f.basic('Disp "HELLO AGAIN"'), filename="HELLO2.8xp")
+    fx["hi"] = make(b"HI", f.PROGRAM, f.basic('Disp "HELLO"'))
+    fx["helper"] = make(b"HELPER", f.PROGRAM, f.basic('Disp "HELPER"'), True)
+    fx["user_helper"] = make(b"HELPER", f.PROGRAM, f.basic('Disp "MY SAVE"'), filename="USERHELPER.8xp")
+    fx["needer"] = make(b"NEEDER", f.PROGRAM, f.basic('prgmHELPER'), True)
     fx["ram_fillers"] = [make(b"FILLR", f.APPVAR, f.appvar(bytes(RAM_FILLER)), False)]
     fx["huge"] = make(b"HUGE", f.PROTECTED, f.asm(100), True)
     fx["huge_parts"] = [make(b"HUGE%02d" % i, f.APPVAR, f.appvar(bytes([i]) * f.DATA_MAX), True) for i in range(HUGE_PARTS)]
@@ -66,6 +73,10 @@ def base(api, fx, binary):
     api.publish(alice, "libpal", "1.0.0", [(fx["libpal"], "main")])
     api.project(alice, "hello", "basic", "Says hello.", category="games")
     api.publish(alice, "hello", "1.0.0", [(fx["hello"], "main")])
+    api.project(alice, "helper", "basic", "A program other programs call.")
+    api.publish(alice, "helper", "1.0.0", [(fx["helper"], "main")])
+    api.project(alice, "needer", "basic", "Calls helper.")
+    api.publish(alice, "needer", "1.0.0", [(fx["needer"], "main")], {"helper": ">=1.0.0"}, NEEDER_NOTES)
     api.project(alice, "cleaner", "asm", "Deletes variables.")
     api.publish(alice, "cleaner", "1.0.0", [(fx["cleaner"], "main")])
     api.project(alice, "doomed", "basic", "Will be taken down.")
@@ -91,6 +102,8 @@ def base(api, fx, binary):
 
 
 def updates(api, fx):
+    alice = api.user("alice", 1)
+    api.publish(alice, "hello", "1.1.0", [(fx["hello2"], "main")])
     bob = api.user("bob", 2)
     api.publish(bob, "multi", "1.1.0", [(fx["multi2"], "main"), (fx["multisub"], "data"), (fx["matrix"], "data"),
                                         (fx["str9b"], "data"), (fx["pic9"], "data"), (fx["multinew"], "data")])

@@ -210,8 +210,9 @@ static void hostile(void)
   static updates_t u;
   static project_list_t list;
   static detail_t d;
-  static const json_handler_t handlers[] = {api_install, api_list, api_detail, api_updates};
-  void *args[] = {&plan, &list, &d, &u};
+  static scan_t scan;
+  static const json_handler_t handlers[] = {api_install, api_list, api_detail, api_updates, api_lookup};
+  void *args[] = {&plan, &list, &d, &u, &scan};
   char *doc = install_doc(4, ",\"main\":true");
   size_t n = strlen(doc);
   char *copy = malloc(n + 1);
@@ -273,6 +274,117 @@ static void calculator_view(void)
   CHECK(strlen(tiny) == sizeof(tiny) - 1);
 }
 
+static void scan_item(scan_t *scan, uint8_t sha)
+{
+  match_t *m = &scan->items[scan->count++];
+  memset(m, 0, sizeof(*m));
+  m->type = VAR_PROGRAM;
+  m->name[0] = 'P';
+  memset(m->sha256, sha, SHA_SIZE);
+}
+
+static bool lookup_run(scan_t *scan, const char *body)
+{
+  for (uint8_t i = 0; i < scan->count; i++) scan->items[i].slug[0] = scan->items[i].version[0] = 0;
+  api_lookup_path(scan);
+  return run(api_lookup, scan, body);
+}
+
+static void sha_hex(char *out, uint8_t byte)
+{
+  for (int i = 0; i < SHA_SIZE; i++) sprintf(out + 2 * i, "%02x", byte);
+}
+
+static void lookup_doc(char *doc, const char *sha, int matches)
+{
+  strcpy(doc, "{\"matches\":[");
+  for (int i = 0; i < matches; i++)
+    sprintf(doc + strlen(doc), "%s{\"sha256\":\"%s\",\"slug\":\"x%d\",\"version\":\"1.2.0\"}", i ? "," : "", sha, i);
+  strcat(doc, "]}");
+}
+
+static void lookup(void)
+{
+  static scan_t scan;
+  char doc[4096], sha[2 * SHA_SIZE + 1];
+  memset(&scan, 0, sizeof(scan));
+  for (uint8_t i = 0; i < LOOKUP_BATCH + 2; i++) scan_item(&scan, (uint8_t)(0x10 + i));
+  scan_item(&scan, 0x12);
+  scan_item(&scan, 0xAB);
+  api_lookup_path(&scan);
+  CHECK(strlen(scan.path) == strlen(LOOKUP_PATH) + LOOKUP_BATCH * (2 * SHA_SIZE + 1) - 1);
+  CHECK(strlen(scan.path) < LOOKUP_PATH_SIZE && !strncmp(scan.path, LOOKUP_PATH "1010", strlen(LOOKUP_PATH) + 4));
+  CHECK(!strcmp(scan.path + strlen(scan.path) - 2, "17"));
+  scan.start = LOOKUP_BATCH;
+  api_lookup_path(&scan);
+  CHECK(strlen(scan.path) == strlen(LOOKUP_PATH) + 4 * (2 * SHA_SIZE + 1) - 1);
+  CHECK(!strcmp(scan.path + strlen(scan.path) - 4, "abab"));
+
+  sha_hex(sha, 0x12);
+  lookup_doc(doc, sha, 1);
+  scan.start = 0;
+  CHECK(lookup_run(&scan, doc) && !strcmp(scan.items[2].slug, "x0") && !scan.items[1].slug[0]);
+  scan.start = LOOKUP_BATCH;
+  CHECK(lookup_run(&scan, doc) && !strcmp(scan.items[LOOKUP_BATCH + 2].slug, "x0"));
+  sha_hex(sha, 0x10);
+  lookup_doc(doc, sha, 1);
+  CHECK(!lookup_run(&scan, doc));
+  sha_hex(sha, 0x18);
+  lookup_doc(doc, sha, 1);
+  CHECK(lookup_run(&scan, doc) && !strcmp(scan.items[LOOKUP_BATCH].version, "1.2.0"));
+  api_lookup_keep(&scan);
+  CHECK(scan.count == 1 && scan.items[0].sha256[0] == 0x18);
+
+  memset(&scan, 0, sizeof(scan));
+  for (uint8_t i = 0; i < 2; i++) scan_item(&scan, 0x11);
+  sha_hex(sha, 0x11);
+  lookup_doc(doc, sha, 3);
+  CHECK(!lookup_run(&scan, doc));
+  lookup_doc(doc, sha, 2);
+  CHECK(lookup_run(&scan, doc) && !strcmp(scan.items[0].slug, "x1") && !strcmp(scan.items[1].slug, "x1"));
+  static const char *const bad[] = {
+      "{\"matches\":[{\"sha256\":\"%.62s\",\"slug\":\"gdash\",\"version\":\"1.0.0\"}]}",
+      "{\"matches\":[{\"sha256\":\"%s11\",\"slug\":\"gdash\",\"version\":\"1.0.0\"}]}",
+      "{\"matches\":[{\"sha256\":\"%s\",\"slug\":\"BAD\",\"version\":\"1.0.0\"}]}",
+      "{\"matches\":[{\"sha256\":\"%s\",\"slug\":\"gdash\",\"version\":\"\"}]}",
+      "{\"matches\":[{\"sha256\":\"%s\",\"slug\":\"gdash\",\"version\":\"1.0.0-a-very-long-prerelease-tag\"}]}",
+      "{\"matches\":[{\"sha256\":\"%s\",\"slug\":\"gdash\"}]}",
+      "{\"matches\":[{\"sha256\":\"%s\",\"slug\":\"gdash\",\"version\":\"1.0.0\"}]"};
+  for (size_t i = 0; i < sizeof(bad) / sizeof(bad[0]); i++) {
+    snprintf(doc, sizeof(doc), bad[i], sha);
+    CHECK(!lookup_run(&scan, doc));
+  }
+  snprintf(doc, sizeof(doc),
+           "{\"matches\":[{\"sha256\":\"%s\",\"slug\":\"gdash\",\"version\":\"1.0.0\",\"extra\":[1,{\"a\":2}]}],"
+           "\"other\":[]}",
+           sha);
+  CHECK(lookup_run(&scan, doc) && !strcmp(scan.items[1].slug, "gdash"));
+  CHECK(lookup_run(&scan, "{\"matches\":[]}") && !scan.items[0].slug[0]);
+
+  lookup_doc(doc, sha, 1);
+  size_t n = strlen(doc);
+  for (int round = 0; round < 20000; round++) {
+    char copy[sizeof(doc)];
+    memcpy(copy, doc, n + 1);
+    for (int k = rng() % 4; k >= 0; k--) copy[rng() % n] = "{}[],:\"0aZ\\"[rng() % 12];
+    lookup_run(&scan, copy);
+    CHECK(scan.count == 2 && scan.answers <= 2);
+  }
+}
+
+static void notes(void)
+{
+  detail_t d = {0};
+  CHECK(run(api_detail, &d,
+            "{\"slug\":\"gdash\",\"summary\":\"One\\nline\",\"notes\":\"- Faster\\n- Fixed \\u00e9 bugs\"}"));
+  CHECK(!strcmp(d.summary, "One line") && !strcmp(d.notes, "- Faster\n- Fixed ? bugs"));
+  char doc[1024] = "{\"slug\":\"gdash\",\"notes\":\"";
+  for (int i = 0; i < 6; i++) strcat(doc, "A line of release notes that is fifty bytes long.\\n");
+  strcat(doc, "\"}");
+  detail_t big = {0};
+  CHECK(run(api_detail, &big, doc) && strlen(big.notes) == NOTES_SIZE - 1 && big.notes[49] == '\n');
+}
+
 void test_api(void)
 {
   hostile();
@@ -286,4 +398,6 @@ void test_api(void)
   max_install();
   updates();
   versions();
+  lookup();
+  notes();
 }

@@ -25,25 +25,21 @@ static uint8_t classify(plan_t *plan, db_t *db, plan_file_t *f, var_probe_t prob
     f->flags |= memcmp(owned->sha256, f->sha256, SHA_SIZE) ? FILE_DOWNLOAD : FILE_SKIP;
     return PLAN_OK;
   }
-  switch (probe(f->type, f->name, f->sha256)) {
-  case PROBE_ABSENT: f->flags |= FILE_DOWNLOAD; return PLAN_OK;
-  case PROBE_SAME:
-    f->flags |= FILE_ADOPT;
-    p->flags |= PROJECT_PREEXISTING;
-    return PLAN_OK;
-  case PROBE_LIBRARY:
-    f->flags |= FILE_DOWNLOAD | FILE_ASK;
-    p->flags |= PROJECT_PREEXISTING;
-    plan->replace_asks++;
-    var_display(plan->problem, f->type, f->name);
-    return PLAN_OK;
-  case PROBE_SELF:
-    if (strcmp(p->slug, "ceagle")) break;
+  uint8_t found = probe(f->type, f->name, f->sha256);
+  bool replaceable = plan->adopting || strcmp(p->slug, plan->root);
+  if (found == PROBE_ABSENT) {
     f->flags |= FILE_DOWNLOAD;
-    p->flags |= PROJECT_PREEXISTING;
     return PLAN_OK;
   }
-  return problem(plan, PLAN_E_EXISTS, f, NULL);
+  if (found == PROBE_SAME) f->flags |= FILE_ADOPT;
+  else if (found == PROBE_LIBRARY || (found == PROBE_DIFFERENT && replaceable)) {
+    f->flags |= FILE_DOWNLOAD | FILE_ASK;
+    plan->replace_asks++;
+    var_display(plan->problem, f->type, f->name);
+  } else if (found == PROBE_SELF && !strcmp(p->slug, "ceagle")) f->flags |= FILE_DOWNLOAD;
+  else return problem(plan, PLAN_E_EXISTS, f, NULL);
+  p->flags |= PROJECT_PREEXISTING;
+  return PLAN_OK;
 }
 
 uint8_t plan_check(plan_t *plan, db_t *db, var_probe_t probe)

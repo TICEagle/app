@@ -11,9 +11,9 @@
 #define PATH_SIZE 192
 #define TITLE_SIZE 64
 #define RIGHT_SIZE 12
-#define STRIP_Y 25
-#define STRIP_GAP 4
-#define CHIP_PAD 4
+#define STRIP_Y 27
+#define STRIP_GAP 12
+#define TAB_LINE 2
 #define LIST_Y 43
 #define ROW_H 25
 #define VISIBLE ((UI_FOOTER - LIST_Y) / ROW_H)
@@ -55,8 +55,11 @@ static void draw_strip(void)
 {
   int x = UI_PAD;
   for (uint8_t i = 0; i < KINDS; i++) {
-    if (i == kind) x += ui_chip(x, STRIP_Y, TONE_ACCENT, true, kind_labels[i]);
-    else x += ui_text(x + CHIP_PAD, STRIP_Y + 2, C_MUTED, kind_labels[i], UI_WIDTH) + 2 * CHIP_PAD;
+    if (i == kind) {
+      int w = ui_bold(x, STRIP_Y, C_FG, kind_labels[i], UI_WIDTH);
+      ui_fill(x, LIST_Y - 2 - TAB_LINE, w, TAB_LINE, C_FG);
+      x += w;
+    } else x += ui_text(x, STRIP_Y, C_MUTED, kind_labels[i], UI_WIDTH);
     x += STRIP_GAP;
   }
 }
@@ -66,7 +69,7 @@ static void draw_item(const list_item_t *item, int y, bool chosen)
   int right = UI_WIDTH - UI_PAD - 4, tag = ui_width(kind_tags[item->kind]), version = ui_width(item->latest);
   ui_row(y, ROW_H, chosen);
   ui_bold(NAME_X, y + 4, C_FG, item->name[0] ? item->name : item->slug, right - NAME_X - tag - UI_PAD);
-  ui_text(right - tag, y + 4, C_INFO, kind_tags[item->kind], tag);
+  ui_text(right - tag, y + 4, C_MUTED, kind_tags[item->kind], tag);
   ui_text(NAME_X, y + 14, C_MUTED, item->summary[0] ? item->summary : item->slug, right - NAME_X - version - UI_PAD);
   ui_text(right - version, y + 14, C_MUTED, item->latest, version);
 }
@@ -84,7 +87,7 @@ static void draw(void)
   text_format(right, sizeof(right), "Page %u", page);
   ui_screen(title, right);
   draw_strip();
-  ui_fill(0, LIST_Y - 2, UI_WIDTH, 1, C_SURFACE);
+  ui_fill(0, LIST_Y - 2, UI_WIDTH, 1, C_LINE);
   if (!count)
     ui_empty(EMPTY_Y, "No projects found",
              query[0] ? "Nothing matches this search. Press y= to search again."

@@ -120,12 +120,28 @@ static bool space_ok(const plan_t *plan)
 static bool confirmed(const plan_t *plan)
 {
   if (plan->replace_asks) {
-    text_format(text, TEXT_SIZE,
-                "%s is already on your calculator and is different from the copy on CEagle. Replace it?",
-                plan->problem);
-    if (!ui_confirm(TONE_WARN, "Replace library", text, "Replace")) return false;
+    if (plan->replace_asks == 1)
+      text_format(text, TEXT_SIZE,
+                  "%s on your calculator is different from the copy on CEagle. Replacing it deletes your copy and "
+                  "anything saved in it.",
+                  plan->problem);
+    else
+      text_format(text, TEXT_SIZE,
+                  "%s and %u other files on your calculator are different from the copies on CEagle. Replacing them "
+                  "deletes your copies and anything saved in them.",
+                  plan->problem, plan->replace_asks - 1);
+    if (!ui_confirm(TONE_WARN, "Replace files", text, "Replace")) return false;
   }
   return (plan->project_count == 1 && !plan->caps) || review_plan(plan);
+}
+
+static bool adopted(const plan_t *plan, const match_t *match)
+{
+  for (uint8_t i = 0; i < plan->file_count; i++) {
+    const plan_file_t *f = &plan->files[i];
+    if (f->flags & FILE_ADOPT && var_same(f->type, f->name, match->type, match->name)) return true;
+  }
+  return false;
 }
 
 static bool dl_sink(void *arg, const uint8_t *data, size_t length) { return dl_feed(arg, data, length); }
@@ -237,13 +253,14 @@ static bool execute(plan_t *plan, bool chosen)
   return true;
 }
 
-bool install_project(const char *slug, bool chosen)
+bool install_project(const char *slug, bool chosen, const match_t *adopt)
 {
-  char path[PATH_SIZE];
+  char path[PATH_SIZE], name[VAR_DISPLAY_SIZE];
   plan_t *plan = &ws.plan;
   memset(plan, 0, sizeof(*plan));
   ws_holds = WS_PLAN;
-  text_format(path, PATH_SIZE, "/api/v1/projects/%s/install%s", slug, settings.prereleases ? "?pre=1" : "");
+  text_format(path, PATH_SIZE, "/api/v1/projects/%s/install?version=%s&pre=%u", slug, adopt ? adopt->version : "",
+              settings.prereleases);
   ui_busy("Install", "Getting the list of files...");
   json_init(&json, api_install, plan);
   uint8_t result = net_get_json(path, &json);
@@ -255,14 +272,26 @@ bool install_project(const char *slug, bool chosen)
     show_net_error("Can't install", result);
     return false;
   }
+  plan->adopting = adopt != NULL;
   if (plan_check(plan, &db, store_probe)) {
     plan_error(plan);
+    return false;
+  }
+  if (adopt && !adopted(plan, adopt)) {
+    var_display(name, adopt->type, adopt->name);
+    text_format(text, TEXT_SIZE,
+                "%s matches %s %s, but the release names it differently, so CEagle would install a second copy. "
+                "Nothing was changed.",
+                name, plan->root, plan->version);
+    ui_message(TONE_WARN, "Can't track", text);
     return false;
   }
   if (!space_ok(plan) || !confirmed(plan) || !execute(plan, chosen)) return false;
   if (!strcmp(plan->root, "ceagle"))
     strcpy(text, "CEagle was updated. Quit and start it again to use the new version.");
-  else text_format(text, TEXT_SIZE, "%s %s is installed.", plan->root, plan->version);
+  else
+    text_format(text, TEXT_SIZE, adopt ? "CEagle now keeps track of %s %s and can update it." : "%s %s is installed.",
+                plan->root, plan->version);
   ui_message(TONE_OK, "Installed", text);
   return true;
 }

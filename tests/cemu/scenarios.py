@@ -135,6 +135,33 @@ def all(fx, results, build):
          "steps": wait() + open_project("hello") + press("enter") + shot("01_exists") + press("enter") + quit_app(),
          "save": ["HELLO"],
          "check": lambda c: c.same("HELLO", fx["user_hello"]) + ([] if not c.db() else ["CEAGLEDB should not exist"])},
+        {"name": "adopt", "files": [fx["hello"]],
+         "steps": wait() + press("zoom") + shot("01_installed") + press("zoom") + shot("02_found") + press("enter") +
+         shot("03_done") + press("enter") + shot("04_installed") + quit_app(),
+         "save": ["HELLO"],
+         "check": lambda c: c.same("HELLO", fx["hello"]) + db_has(c.db(), "hello", "1.0.0", False, {b"HELLO": fx["hello"]})},
+        {"name": "adopt_renamed", "files": [fx["hi"]],
+         "steps": wait() + press("zoom", "zoom") + shot("01_found") + press("enter") + shot("02_refused") +
+         press("enter") + quit_app(),
+         "save": ["HI", "HELLO"],
+         "check": lambda c: c.same("HI", fx["hi"]) + c.missing("HELLO") + ([] if not c.db() else ["CEAGLEDB should not exist"])},
+        {"name": "replace_dep", "files": [fx["user_helper"]],
+         "steps": wait() + open_project("needer") + shot("01_detail") + press("enter") + shot("02_replace") +
+         press("enter") + shot("03_review") + press("enter") + shot("04_done") + press("enter") + quit_app(),
+         "save": ["HELPER", "NEEDER"],
+         "check": lambda c: c.same("HELPER", fx["helper"]) + c.same("NEEDER", fx["needer"]) +
+         db_has(c.db(), "helper", "1.0.0", False, {b"HELPER": fx["helper"]}) +
+         db_has(c.db(), "needer", "1.0.0", False, {b"NEEDER": fx["needer"]}) +
+         ([] if c.db().get("needer", {}).get("needs") == ["helper"] else ["needer should need helper"])},
+        {"name": "replace_dep_declined", "files": [fx["user_helper"]],
+         "steps": wait() + open_project("needer") + press("enter") + press("clear") + shot("01_back") + quit_app(),
+         "save": ["HELPER", "NEEDER"],
+         "check": lambda c: c.same("HELPER", fx["user_helper"]) + c.missing("NEEDER") +
+         ([] if not c.db() else ["CEAGLEDB should not exist"])},
+        {"name": "notes",
+         "steps": wait() + open_project("needer") + shot("01_detail") + press("zoom") + shot("02_notes") +
+         press("enter", "clear") + quit_app(),
+         "check": lambda c: [] if not c.db() else ["CEAGLEDB should not exist"]},
         {"name": "low_ram", "files": fx["ram_fillers"],
          "steps": wait() + open_project("big") + press("enter") + shot("01_low_ram") + press("enter") + quit_app(),
          "save": ["BIGPRG"],
@@ -176,6 +203,11 @@ def all(fx, results, build):
          c.same("Str9", fx["str9b"]) + c.same("MULTINEW", fx["multinew"]) + c.same("[J]", fx["matrix"]) +
          c.archived("Str9", True) + db_has(c.db(), "multi", "1.1.0", False, {b"MULTI": fx["multi2"], b"MULTINEW": fx["multinew"]}) +
          ([] if len(c.db().get("multi", {}).get("files", {})) == 6 else ["multi should record 6 files"])},
+        {"name": "adopt_update", "files": "adopt",
+         "steps": wait() + press("zoom") + shot("01_update") + press("enter") + shot("02_done") + press("enter") +
+         quit_app(),
+         "save": ["HELLO"],
+         "check": lambda c: c.same("HELLO", fx["hello2"]) + db_has(c.db(), "hello", "1.1.0", False, {b"HELLO": fx["hello2"]})},
         {"name": "update_big", "files": "install_big",
          "steps": wait() + press("zoom", "enter") + shot("01_done") + press("enter") + shot("02_installed") + quit_app(),
          "save": ["BIGPRG", "BIGVAR"],

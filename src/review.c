@@ -66,7 +66,7 @@ static int draw_caps(int y)
       x = UI_PAD;
       y += CHIP_H + CHIP_GAP;
     }
-    x += ui_chip(x, y, TONE_WARN, false, cap_label(i)) + CHIP_GAP;
+    x += ui_cap(x, y, cap_label(i)) + 2 * CHIP_GAP;
   }
   return y + CHIP_H + CHIP_GAP;
 }
@@ -106,10 +106,10 @@ static void draw(void)
   ui_bold(UI_PAD, y, C_FG, line, UI_WIDTH - 2 * UI_PAD);
   y += UI_LINE + 4;
   if (shown->caps) {
-    ui_text(UI_PAD, y, C_MUTED, "IT CAN", UI_WIDTH);
+    ui_text(UI_PAD, y, C_MUTED, "It can", UI_WIDTH);
     y = draw_caps(y + UI_LINE + 2);
   }
-  ui_text(UI_PAD, y, C_MUTED, shown->project_count == 1 ? "PROJECT" : "PROJECTS", UI_WIDTH);
+  ui_text(UI_PAD, y, C_MUTED, shown->project_count == 1 ? "Project" : "Projects", UI_WIDTH);
   list_y = (uint8_t)(y + UI_LINE + 2);
   for (uint8_t i = 0; i < visible() && top + i < shown->project_count; i++)
     draw_project((uint8_t)(top + i), list_y + i * ROW_H);

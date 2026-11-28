@@ -162,9 +162,9 @@ static bool escape_char(json_t *json, uint8_t c)
   case '"':
   case '\\':
   case '/': append(json, (char)c); return true;
+  case 'n': append(json, '\n'); return true;
   case 'b':
   case 'f':
-  case 'n':
   case 'r':
   case 't': append(json, ' '); return true;
   case 'u':

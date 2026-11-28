@@ -1,5 +1,5 @@
 NAME = CEAGLE
-VERSION = 1.1.1
+VERSION = 1.2.0
 DESCRIPTION = "CEagle program registry"
 ICON = icon.png
 COMPRESSED = NO

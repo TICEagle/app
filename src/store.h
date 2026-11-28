@@ -26,6 +26,7 @@ uint8_t store_load_db(db_t *db);
 bool store_save_db(const db_t *db);
 uint32_t store_free_ram(void);
 uint32_t store_free_archive(void);
+uint32_t store_raw(uint8_t type, const uint8_t *name, const uint8_t **raw);
 uint8_t store_probe(uint8_t type, const uint8_t *name, const uint8_t *sha256);
 uint8_t *store_open(dl_t *dl);
 bool store_finish(const plan_file_t *file, bool ok);

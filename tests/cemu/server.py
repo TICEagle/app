@@ -11,7 +11,7 @@ from pathlib import Path
 from urllib.parse import urlsplit
 
 CEAGLE = Path(__file__).resolve().parents[3]
-API_DIR = CEAGLE / "api"
+API_DIR = Path(os.environ.get("CEAGLE_API_DIR", CEAGLE / "api"))
 SCRATCH = Path(os.environ.get("CEAGLE_TEST_DIR", "/tmp/ceagle-app-test"))
 API_ADDRESS = ("127.0.0.1", 8094)
 PROXY_ADDRESS = ("192.168.84.1", 8092)
@@ -114,13 +114,13 @@ class Api:
                 "description": "", "license": "MIT", "source_url": "", "parent": parent}
         self.json("POST", "/api/v1/projects", body, cookie=cookie, ok=(201, 409))
 
-    def publish(self, cookie, slug, version, files, dependencies=None):
+    def publish(self, cookie, slug, version, files, dependencies=None, notes=""):
         status, data, _ = self.request("GET", f"/api/v1/projects/{slug}/releases/{version}", cookie=cookie)
         if status in (404, 410) and self.request("GET", f"/api/v1/projects/{slug}")[0] == 404:
             return None
         if status != 200:
             boundary = uuid.uuid4().hex
-            manifest = {"version": version, "notes": "", "keep": [],
+            manifest = {"version": version, "notes": notes, "keep": [],
                         "files": [{"filename": p.name, "role": role, "description": ""} for p, role in files],
                         "dependencies": dependencies or {}}
             parts = [f"--{boundary}\r\nContent-Disposition: form-data; name=\"release\"\r\n\r\n".encode() +

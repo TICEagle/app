@@ -123,28 +123,33 @@ static bool reserved(uint8_t type, const uint8_t *name)
   return type == VAR_APPVAR && (!strcmp(n, DB_APPVAR) || !strcmp(n, SETTINGS_APPVAR));
 }
 
+uint32_t store_raw(uint8_t type, const uint8_t *name, const uint8_t **raw)
+{
+  uint8_t h = reserved(type, name) ? 0 : open_var(name, type, "r");
+  if (!h) return 0;
+  *raw = (const uint8_t *)ti_GetDataPtr(h) - 2;
+  ti_Close(h);
+  return var_raw_size(type, *raw);
+}
+
 uint8_t store_probe(uint8_t type, const uint8_t *name, const uint8_t *sha256)
 {
   struct tls_sha256_context sha;
   uint8_t digest[SHA_SIZE];
   char n[VAR_NAME_SIZE + 1];
+  const uint8_t *raw;
   if (reserved(type, name)) return PROBE_RESERVED;
-  uint8_t h = open_var(name, type, "r");
-  if (!h) return PROBE_ABSENT;
-  const uint8_t *data = ti_GetDataPtr(h);
-  uint32_t raw = var_raw_size(type, data - 2);
-  bool library = type == VAR_APPVAR && raw >= 4 && data[0] == LIBRARY_MARKER && data[1] == OPTIONAL_LIBRARY_MARKER;
-  bool same = false;
-  if (raw <= VAR_RAW_MAX) {
+  uint32_t size = store_raw(type, name, &raw);
+  if (!size) return PROBE_ABSENT;
+  if (size <= VAR_RAW_MAX) {
     tls_sha256_init(&sha);
-    tls_sha256_update(&sha, data - 2, raw);
+    tls_sha256_update(&sha, raw, size);
     tls_sha256_digest(&sha, digest);
-    same = !memcmp(digest, sha256, SHA_SIZE);
+    if (!memcmp(digest, sha256, SHA_SIZE)) return PROBE_SAME;
   }
-  ti_Close(h);
+  if (type == VAR_APPVAR && size >= 4 && raw[2] == LIBRARY_MARKER && raw[3] == OPTIONAL_LIBRARY_MARKER)
+    return PROBE_LIBRARY;
   var_name(n, name);
-  if (same) return PROBE_SAME;
-  if (library) return PROBE_LIBRARY;
   if ((type == VAR_PROGRAM || type == VAR_PROTECTED) && !strcmp(n, APP_NAME)) return PROBE_SELF;
   return PROBE_DIFFERENT;
 }

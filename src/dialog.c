@@ -9,7 +9,7 @@
 #define PANEL_W 288
 #define PAD 12
 #define TEXT_W (PANEL_W - 2 * PAD)
-#define STRIPE 3
+#define RULE 2
 #define TITLE_Y 12
 #define BODY_Y 30
 #define BOTTOM 12
@@ -44,8 +44,8 @@ static int panel(uint8_t tone, const char *title, const char *text, int extra)
   ui_dim();
   ui_fill(PANEL_X - 1, y - 1, PANEL_W + 2, h + 2, C_LINE);
   ui_fill(PANEL_X, y, PANEL_W, h, C_SURFACE);
-  ui_fill(PANEL_X, y, PANEL_W, STRIPE, C_ACCENT + tone);
-  ui_bold(PANEL_X + PAD, y + TITLE_Y, C_FG, title, TEXT_W);
+  if (tone != TONE_ACCENT) ui_fill(PANEL_X, y, RULE, h, C_ACCENT + tone);
+  ui_bold(PANEL_X + PAD, y + TITLE_Y, tone == TONE_BAD ? C_BAD : C_FG, title, TEXT_W);
   ui_wrap(PANEL_X + PAD, y + BODY_Y, TEXT_W, lines, C_FG, text, false);
   return y + BODY_Y + lines * UI_LINE + (lines ? GAP : 0);
 }
@@ -54,7 +54,7 @@ void ui_message(uint8_t tone, const char *title, const char *text)
 {
   int y = panel(tone, title, text, ACTIONS);
   bar_y = 0;
-  ui_keycap(PANEL_X + PAD, y, "enter", "OK", C_ACCENT + tone);
+  ui_keycap(PANEL_X + PAD, y, "enter", "OK", C_FG);
   ui_show();
   ui_key();
 }
@@ -64,8 +64,8 @@ bool ui_confirm(uint8_t tone, const char *title, const char *text, const char *y
   int y = panel(tone, title, text, ACTIONS);
   int x = PANEL_X + PAD;
   bar_y = 0;
-  x += ui_keycap(x, y, "enter", yes, C_ACCENT + tone) + ACTION_GAP;
-  ui_keycap(x, y, "clear", "Cancel", C_MUTED);
+  x += ui_keycap(x, y, "enter", yes, tone == TONE_BAD ? C_BAD : C_FG) + ACTION_GAP;
+  ui_keycap(x, y, "clear", "Cancel", C_LINE);
   ui_show();
   for (;;) {
     uint8_t key = ui_key();
@@ -79,7 +79,7 @@ void ui_busy(const char *title, const char *text)
   int y = panel(TONE_ACCENT, title, text, PROGRESS + ACTIONS);
   bar_y = y;
   for (int i = 0; i < 3; i++) ui_fill(PANEL_X + PAD + i * (LOADER_W + LOADER_GAP), y, LOADER_W, BAR_H, C_LINE);
-  ui_keycap(PANEL_X + PAD, y + PROGRESS, "clear", "Stop", C_MUTED);
+  ui_keycap(PANEL_X + PAD, y + PROGRESS, "clear", "Stop", C_LINE);
   ui_show();
 }
 
@@ -91,7 +91,7 @@ void ui_progress(uint32_t done, uint32_t total)
   if (done > total) done = total;
   ui_fill(x, bar_y, TEXT_W, PROGRESS_H, C_SURFACE);
   ui_fill(x, bar_y, TEXT_W, BAR_H, C_LINE);
-  ui_fill(x, bar_y, (int)(done * TEXT_W / total), BAR_H, C_ACCENT);
+  ui_fill(x, bar_y, (int)(done * TEXT_W / total), BAR_H, C_FG);
   text_format(label, LABEL_SIZE, "%lu of %lu KB", done / KILOBYTE, (total + KILOBYTE - 1) / KILOBYTE);
   text_format(percent, LABEL_SIZE, "%lu", done * PERCENT / total);
   strcat(percent, "%");
@@ -127,12 +127,12 @@ static void draw_input(int y, const char *work, bool letters)
   ui_fill(x + 1, y + 1, TEXT_W - 2, FIELD_H - 2, C_BG);
   int w = ui_text(x + PAD / 2, y + 6, C_FG, shown, room);
   ui_fill(x + PAD / 2 + w + 1, y + 4, CARET_W, FIELD_H - 8, C_ACCENT);
-  ui_chip(x + TEXT_W - mode_w - 4, y + 4, TONE_ACCENT, true, letters ? "abc" : "123");
+  ui_text(x + TEXT_W - mode_w, y + 6, C_MUTED, letters ? "abc" : "123", mode_w);
   int row = y + FIELD;
-  int col = x + ui_keycap(x, row, "enter", "Done", C_ACCENT) + ACTION_GAP;
-  ui_keycap(col, row, "clear", work[0] ? "Clear" : "Cancel", C_MUTED);
-  col = x + ui_keycap(x, row + ACTIONS, "alpha", letters ? "To 123" : "To abc", C_MUTED) + ACTION_GAP;
-  ui_keycap(col, row + ACTIONS, "del", "Erase", C_MUTED);
+  int col = x + ui_keycap(x, row, "enter", "Done", C_FG) + ACTION_GAP;
+  ui_keycap(col, row, "clear", work[0] ? "Clear" : "Cancel", C_LINE);
+  col = x + ui_keycap(x, row + ACTIONS, "alpha", letters ? "To 123" : "To abc", C_LINE) + ACTION_GAP;
+  ui_keycap(col, row + ACTIONS, "del", "Erase", C_LINE);
   gfx_BlitRectangle(gfx_buffer, (uint24_t)x, (uint8_t)y, TEXT_W, FIELD + 2 * ACTIONS);
 }
 
@@ -189,9 +189,9 @@ uint8_t ui_pick(const char *title, const char *const *labels, uint8_t count, uin
 {
   uint8_t start = chosen;
   int h = count * CHOICE_H, y = panel(TONE_ACCENT, title, "", h + GAP + ACTIONS);
-  int x = PANEL_X + PAD + ui_keycap(PANEL_X + PAD, y + h + GAP, "enter", "Show", C_ACCENT) + ACTION_GAP;
+  int x = PANEL_X + PAD + ui_keycap(PANEL_X + PAD, y + h + GAP, "enter", "Show", C_FG) + ACTION_GAP;
   bar_y = 0;
-  ui_keycap(x, y + h + GAP, "clear", "Cancel", C_MUTED);
+  ui_keycap(x, y + h + GAP, "clear", "Cancel", C_LINE);
   ui_show();
   for (;;) {
     draw_choices(y, labels, count, chosen);

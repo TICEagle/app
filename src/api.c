@@ -12,6 +12,7 @@
 #define SEEN_SIZE 64
 #define SEEN_SHA 128
 #define SEEN_ALL 255
+#define SEEN_MATCH (SEEN_SLUG | SEEN_VERSION | SEEN_SHA)
 #define DOWNLOAD_PREFIX "/api/v1/dl/"
 #define RAW_SUFFIX "?format=raw"
 #define TYPE_MAX 0xFF
@@ -20,6 +21,7 @@ static const char *const cap_names[] = {"flash_write", "delete_vars", "ram_reset
                                         "network",     "inline_asm",  "link"};
 static const char *const kind_names[] = {"basic", "asm", "library", "appvar"};
 static const char hex_digits[] = "0123456789ABCDEF";
+static const char sha_digits[] = "0123456789abcdef";
 
 uint8_t cap_bit(const char *name)
 {
@@ -113,13 +115,21 @@ int version_compare(const char *a, const char *b)
   return compare_parts(ad + 1, strlen(ad + 1), bd + 1, strlen(bd + 1));
 }
 
-static bool copy_value(const json_t *json, char *dst, size_t size, bool exact)
+static bool copy_text(const json_t *json, char *dst, size_t size, bool exact)
 {
   size_t n = strlen(json->value);
   if (exact && (json->truncated || n >= size)) return false;
   if (n >= size) n = size - 1;
   memcpy(dst, json->value, n);
   dst[n] = 0;
+  return true;
+}
+
+static bool copy_value(const json_t *json, char *dst, size_t size, bool exact)
+{
+  if (!copy_text(json, dst, size, exact)) return false;
+  for (; *dst; dst++)
+    if (*dst == '\n') *dst = ' ';
   return true;
 }
 
@@ -172,6 +182,7 @@ bool api_detail(json_t *json, uint8_t event)
   if (json_key(json, 1, "name")) return copy_value(json, d->name, sizeof(d->name), false);
   if (json_key(json, 1, "owner")) return copy_value(json, d->owner, sizeof(d->owner), false);
   if (json_key(json, 1, "summary")) return copy_value(json, d->summary, sizeof(d->summary), false);
+  if (json_key(json, 1, "notes")) return copy_text(json, d->notes, sizeof(d->notes), false);
   if (json_key(json, 1, "latest")) return copy_value(json, d->latest, sizeof(d->latest), true);
   if (json_key(json, 1, "kind")) d->kind = kind_parse(json->value);
   return true;
@@ -353,4 +364,73 @@ bool api_error(json_t *json, uint8_t event)
   if (json->depth == 1 && event == JSON_STRING && json_key(json, 1, "error"))
     copy_value(json, json->arg, MESSAGE_SIZE, false);
   return true;
+}
+
+static uint8_t batch_end(const scan_t *scan)
+{ return scan->count - scan->start > LOOKUP_BATCH ? scan->start + LOOKUP_BATCH : scan->count; }
+
+void api_lookup_path(scan_t *scan)
+{
+  char *out = scan->path;
+  strcpy(out, LOOKUP_PATH);
+  out += strlen(out);
+  scan->answers = 0;
+  for (uint8_t i = scan->start; i < batch_end(scan); i++) {
+    if (i > scan->start) *out++ = ',';
+    for (uint8_t j = 0; j < SHA_SIZE; j++) {
+      *out++ = sha_digits[scan->items[i].sha256[j] >> 4];
+      *out++ = sha_digits[scan->items[i].sha256[j] & 15];
+    }
+  }
+  *out = 0;
+}
+
+static bool take_match(scan_t *scan)
+{
+  bool known = false;
+  if (scan->seen != SEEN_MATCH || scan->answers++ == batch_end(scan) - scan->start) return false;
+  for (uint8_t i = scan->start; i < batch_end(scan); i++) {
+    match_t *m = &scan->items[i];
+    if (memcmp(m->sha256, scan->current.sha256, SHA_SIZE)) continue;
+    strcpy(m->slug, scan->current.slug);
+    strcpy(m->version, scan->current.version);
+    known = true;
+  }
+  return known;
+}
+
+bool api_lookup(json_t *json, uint8_t event)
+{
+  scan_t *scan = json->arg;
+  match_t *m = &scan->current;
+  uint8_t n;
+  if (json->depth < 2 || !json_key(json, 1, "matches")) return true;
+  if (json->depth == 2 && event == JSON_OBJECT) {
+    memset(m, 0, sizeof(*m));
+    scan->seen = 0;
+    return true;
+  }
+  if (json->depth == 2 && event == JSON_END) return take_match(scan);
+  if (json->depth != 3 || event != JSON_STRING) return true;
+  if (json_key(json, 3, "sha256")) {
+    scan->seen |= SEEN_SHA;
+    return hex_decode(json->value, m->sha256, SHA_SIZE, &n) && n == SHA_SIZE;
+  }
+  if (json_key(json, 3, "slug")) {
+    scan->seen |= SEEN_SLUG;
+    return copy_value(json, m->slug, sizeof(m->slug), true) && slug_valid(m->slug);
+  }
+  if (json_key(json, 3, "version")) {
+    scan->seen |= SEEN_VERSION;
+    return copy_value(json, m->version, sizeof(m->version), true) && m->version[0];
+  }
+  return true;
+}
+
+void api_lookup_keep(scan_t *scan)
+{
+  uint8_t kept = 0;
+  for (uint8_t i = 0; i < scan->count; i++)
+    if (scan->items[i].slug[0]) scan->items[kept++] = scan->items[i];
+  scan->count = kept;
 }

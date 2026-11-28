@@ -107,7 +107,7 @@ static bool can_update(uint8_t i) { return ws_holds == WS_UPDATES && (has_update
 
 static void draw(void)
 {
-  static const char *const labels[5] = {"Update", "Remove", NULL, NULL, "Back"};
+  static const char *const labels[5] = {"Update", "Remove", "Find", NULL, "Back"};
   const char *footer[5];
   char state[STATUS_SIZE], right[STATUS_SIZE];
   int edge = UI_WIDTH - UI_PAD - 4;
@@ -117,7 +117,9 @@ static void draw(void)
   text_format(right, sizeof(right), db.project_count == 1 ? "%u project" : "%u projects", db.project_count);
   ui_screen("Installed", right);
   if (!db.project_count)
-    ui_empty(EMPTY_Y, "Nothing installed yet", "Open a project in Browse and press enter to install it.");
+    ui_empty(EMPTY_Y, "Nothing installed yet",
+             "Open a project in Browse and press enter to install it, or press zoom to find programs you sent "
+             "yourself.");
   for (uint8_t i = 0; i < VISIBLE && top + i < db.project_count; i++) {
     uint8_t p = (uint8_t)(top + i);
     const char *version = db.projects[p].version[0] ? db.projects[p].version : "incomplete";
@@ -161,7 +163,7 @@ uint8_t installed_run(void)
       if (db.project_count && can_update(selected)) {
         char slug[SLUG_MAX + 1];
         strcpy(slug, db.projects[selected].slug);
-        install_project(slug, false);
+        install_project(slug, false, NULL);
         ws_holds = WS_EMPTY;
       }
       break;
@@ -169,6 +171,7 @@ uint8_t installed_run(void)
     case sk_Window:
       if (db.project_count && uninstall_project(selected, true)) ws_holds = WS_EMPTY;
       break;
+    case sk_Zoom: adopt_run(); break;
     case sk_Clear:
     case sk_Graph:
     case sk_Mode: return SCREEN_BROWSE;
