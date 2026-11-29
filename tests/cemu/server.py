@@ -1,3 +1,6 @@
+import base64
+import hashlib
+import hmac
 import http.client
 import json
 import os
@@ -17,6 +20,17 @@ API_ADDRESS = ("127.0.0.1", 8094)
 PROXY_ADDRESS = ("192.168.84.1", 8092)
 DATABASE = "postgres://ceagle:ceagle@localhost:5434/ceagle_app?sslmode=disable"
 GARAGE_KEY = re.compile(r"GARAGE_DEFAULT_(ACCESS|SECRET)_KEY: (\S+)")
+TOTP_STEP = 30
+TOTP_DIGITS = 1_000_000
+secrets = {}
+
+
+def totp(secret, steps_ahead=0):
+    key = base64.b32decode(secret + "=" * (-len(secret) % 8))
+    counter = (int(time.time()) // TOTP_STEP + steps_ahead).to_bytes(8, "big")
+    digest = hmac.new(key, counter, hashlib.sha1).digest()
+    offset = digest[-1] & 0x0F
+    return f"{(int.from_bytes(digest[offset:offset + 4], 'big') & 0x7FFFFFFF) % TOTP_DIGITS:06d}"
 
 
 def r2_settings():
@@ -90,7 +104,10 @@ class Api:
                                     {"email": email, "username": name, "password": login["password"]}, address=address)
         if status not in (201, 204, 200, 409):
             raise RuntimeError(f"register {name}: {status}")
-        _, cookies = self.json("POST", "/api/v1/auth/login", login, address=address)
+        answer, cookies = self.json("POST", "/api/v1/auth/login", login, address=address)
+        if "ticket" in answer:
+            _, cookies = self.json("POST", "/api/v1/auth/login/two-factor",
+                                   {"ticket": answer["ticket"], "code": totp(secrets[name], 1)}, address=address)
         cookie = "; ".join(cookies)
         me, _ = self.json("GET", "/api/v1/me", cookie=cookie)
         if not me.get("email_verified_at"):
@@ -104,6 +121,10 @@ class Api:
             if not token:
                 raise RuntimeError(f"no verification email for {email}")
             self.json("POST", "/api/v1/auth/verify-email", {"token": token}, cookie=cookie)
+        if name not in secrets:
+            secret = self.json("POST", "/api/v1/me/totp", {"current_password": login["password"]}, cookie=cookie)[0]["secret"]
+            self.json("POST", "/api/v1/me/totp/confirm", {"code": totp(secret)}, cookie=cookie)
+            secrets[name] = secret
         return cookie
 
     def project(self, cookie, slug, kind, summary, parent="", category="other"):
