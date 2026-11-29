@@ -222,14 +222,31 @@ static bool take_filename(plan_t *plan)
   return true;
 }
 
+static uint8_t take_app(plan_t *plan, const json_t *json)
+{
+  size_t n = strlen(json->value);
+  if (json->truncated || !n || n > VAR_NAME_SIZE) return 0;
+  for (size_t i = 0; i < n; i++)
+    if (json->value[i] < ' ' || json->value[i] > '~') return 0;
+  for (uint8_t i = 0; i < plan->app_count; i++)
+    if (!strcmp(plan->apps[i], json->value)) return i + 1;
+  if (plan->app_count == PLAN_MAX_APPS) return 0;
+  strcpy(plan->apps[plan->app_count], json->value);
+  return ++plan->app_count;
+}
+
 static bool file_field(plan_t *plan, json_t *json, uint8_t event)
 {
   plan_file_t *f = &plan->current;
   uint32_t number;
   if (json_key(json, 3, "archived") && (event == JSON_TRUE || event == JSON_FALSE)) {
-    f->flags = event == JSON_TRUE ? FILE_ARCHIVED : 0;
+    if (event == JSON_TRUE) f->flags |= FILE_ARCHIVED;
     plan->seen |= SEEN_ARCHIVED;
     return true;
+  }
+  if (event == JSON_NUMBER && json_key(json, 3, "libload")) {
+    if (!parse_uint(json->value, TYPE_MAX, &number)) return fail(plan, PLAN_E_INVALID);
+    f->flags |= FILE_LIBLOAD;
   }
   if (event == JSON_NUMBER && json_key(json, 3, "type")) {
     if (!parse_uint(json->value, TYPE_MAX, &number)) return fail(plan, PLAN_E_INVALID);
@@ -259,6 +276,7 @@ static bool file_field(plan_t *plan, json_t *json, uint8_t event)
     plan->seen |= SEEN_SHA;
     return (hex_decode(json->value, f->sha256, SHA_SIZE, &n) && n == SHA_SIZE) || fail(plan, PLAN_E_INVALID);
   }
+  if (json_key(json, 3, "app")) return (f->app = take_app(plan, json)) || fail(plan, PLAN_E_INVALID);
   if (json_key(json, 3, "raw_url")) {
     plan->seen |= SEEN_URL;
     return copy_value(json, plan->current_url, sizeof(plan->current_url), true) || fail(plan, PLAN_E_INVALID);
@@ -270,7 +288,9 @@ static uint8_t plan_project(plan_t *plan)
 {
   for (uint8_t i = 0; i < plan->project_count; i++)
     if (!strcmp(plan->projects[i].slug, plan->current_slug))
-      return strcmp(plan->projects[i].version, plan->current_version) ? DB_NONE : i;
+      return plan->projects[i].flags & PROJECT_INSTALLED || strcmp(plan->projects[i].version, plan->current_version)
+                 ? DB_NONE
+                 : i;
   if (plan->project_count == PLAN_MAX_PROJECTS) {
     fail(plan, PLAN_E_TOO_MANY_PROJECTS);
     return DB_NONE;
@@ -302,6 +322,38 @@ static bool commit_file(plan_t *plan)
   return true;
 }
 
+static bool take_installed(plan_t *plan)
+{
+  uint8_t count = plan->project_count, i;
+  if (!slug_valid(plan->current_slug) || (i = plan_project(plan)) == DB_NONE || i < count)
+    return fail(plan, PLAN_E_INVALID);
+  plan->projects[i].flags = PROJECT_INSTALLED;
+  return true;
+}
+
+static bool installed_field(plan_t *plan, json_t *json, uint8_t event)
+{
+  if (json->depth == 2 && event == JSON_OBJECT) {
+    plan->current_slug[0] = plan->current_version[0] = 0;
+    return true;
+  }
+  if (json->depth == 2 && event == JSON_END) return take_installed(plan);
+  if (json->depth != 3 || event != JSON_STRING) return true;
+  if (json_key(json, 3, "slug"))
+    return copy_value(json, plan->current_slug, sizeof(plan->current_slug), true) || fail(plan, PLAN_E_INVALID);
+  if (json_key(json, 3, "version"))
+    return copy_value(json, plan->current_version, sizeof(plan->current_version), true) || fail(plan, PLAN_E_VERSION);
+  return true;
+}
+
+static bool replace_app(plan_t *plan, const json_t *json)
+{
+  uint8_t app = take_app(plan, json);
+  if (!app) return fail(plan, PLAN_E_INVALID);
+  plan->replace |= (uint8_t)(1 << (app - 1));
+  return true;
+}
+
 bool api_install(json_t *json, uint8_t event)
 {
   plan_t *plan = json->arg;
@@ -312,6 +364,9 @@ bool api_install(json_t *json, uint8_t event)
       return copy_value(json, plan->version, sizeof(plan->version), true) || fail(plan, PLAN_E_VERSION);
   }
   if (json->depth == 2 && event == JSON_STRING && json_key(json, 1, "capabilities")) plan->caps |= cap_bit(json->value);
+  if (json->depth == 3 && event == JSON_STRING && json_key(json, 1, "replace") && json_key(json, 3, "name"))
+    return replace_app(plan, json);
+  if (json->depth >= 2 && json_key(json, 1, "installed")) return installed_field(plan, json, event);
   if (json->depth < 2 || !json_key(json, 1, "files")) return true;
   if (json->depth == 2 && event == JSON_OBJECT) {
     memset(&plan->current, 0, sizeof(plan->current));

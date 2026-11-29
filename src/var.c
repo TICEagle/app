@@ -14,6 +14,9 @@
 #define LIST_LENGTH_MAX 999u
 #define MATRIX_SIDE_MAX 99u
 #define REAL_SIZE 9u
+#define APP_MAGIC 0x81
+#define APP_HEADER_FIELD 0x0F
+#define APP_HEADER_EXTRA 266u
 
 static bool valid_chars(const uint8_t *name, size_t length, size_t max, bool lowercase)
 {
@@ -70,6 +73,22 @@ uint32_t var_raw_size(uint8_t type, const uint8_t *prefix)
   if (type == VAR_LIST) return 2 + count * REAL_SIZE;
   if (type == VAR_MATRIX) return 2 + (uint32_t)prefix[0] * prefix[1] * REAL_SIZE;
   return 2 + count;
+}
+
+size_t var_name_length(uint8_t type, const uint8_t *name)
+{
+  size_t n = 0;
+  if (numbered_token(type) || (type == VAR_LIST && name[1] < BUILTIN_LISTS)) return 2;
+  while (n < VAR_NAME_SIZE && name[n]) n++;
+  return n;
+}
+
+uint32_t var_app_size(const uint8_t *header)
+{
+  unsigned length = (unsigned)header[3] << 16 | (unsigned)header[4] << 8 | header[5];
+  if (header[0] != APP_MAGIC || header[1] != APP_HEADER_FIELD || header[2] || length > VAR_SIZE_MAX - APP_HEADER_EXTRA)
+    return 0;
+  return length + APP_HEADER_EXTRA;
 }
 
 bool var_prefix_ok(uint8_t type, const uint8_t *prefix, uint32_t raw_size)

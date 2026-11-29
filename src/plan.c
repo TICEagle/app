@@ -1,6 +1,13 @@
 #include <string.h>
 
 #include "plan.h"
+#include "text.h"
+
+#define HAVE_PREFIX "&have="
+#define HAVE_ENTRY_SIZE 40
+#define LIBLOAD_RAW_MIN 5
+
+static const char hex_digits[] = "0123456789abcdef";
 
 static uint8_t problem(plan_t *plan, uint8_t error, const plan_file_t *f, const char *owner)
 {
@@ -54,8 +61,8 @@ uint8_t plan_check(plan_t *plan, db_t *db, var_probe_t probe)
   plan->replace_asks = 0;
   for (uint8_t i = 0; i < plan->project_count; i++) {
     plan->projects[i].db = db_find(db, plan->projects[i].slug);
-    plan->projects[i].flags = 0;
-    new_projects += plan->projects[i].db == DB_NONE;
+    plan->projects[i].flags &= PROJECT_INSTALLED;
+    new_projects += plan->projects[i].db == DB_NONE && !(plan->projects[i].flags & PROJECT_INSTALLED);
   }
   for (uint8_t i = 0; i < plan->file_count; i++) {
     plan_file_t *f = &plan->files[i];
@@ -76,4 +83,36 @@ uint8_t plan_check(plan_t *plan, db_t *db, var_probe_t probe)
   if (db->project_count + new_projects > DB_MAX_PROJECTS || db->file_count + new_files > DB_MAX_FILES)
     return plan->error = PLAN_E_DB_FULL;
   return PLAN_OK;
+}
+
+bool plan_have(const plan_t *plan, char *out, size_t size, raw_probe_t probe)
+{
+  size_t start = strlen(out), first = start + strlen(HAVE_PREFIX), n = first;
+  char entry[HAVE_ENTRY_SIZE];
+  const uint8_t *raw;
+  if (first >= size) return false;
+  memcpy(out + start, HAVE_PREFIX, strlen(HAVE_PREFIX));
+  for (uint8_t i = 0; i < plan->app_count + plan->file_count; i++) {
+    const plan_file_t *f = i < plan->app_count ? NULL : &plan->files[i - plan->app_count];
+    const uint8_t *name = f ? f->name : (const uint8_t *)plan->apps[i];
+    uint8_t type = f ? f->type : VAR_APP;
+    size_t length = f ? var_name_length(type, name) : strlen(plan->apps[i]), e = 0;
+    if (f && !strcmp(plan->projects[f->project].slug, plan->root)) continue;
+    uint32_t raw_size = probe(type, name, &raw);
+    if (!raw_size) continue;
+    bool library = f && f->flags & FILE_LIBLOAD && type == VAR_APPVAR && raw_size >= LIBLOAD_RAW_MIN &&
+                   raw[2] == VAR_LIBRARY_MARKER && raw[3] == VAR_OPTIONAL_LIBRARY_MARKER;
+    if (n != first) entry[e++] = ',';
+    for (size_t j = 0; j < length; j++) {
+      entry[e++] = hex_digits[name[j] >> 4];
+      entry[e++] = hex_digits[name[j] & 15];
+    }
+    e += text_format(entry + e, HAVE_ENTRY_SIZE - e, library ? ".%u.%lu.%u" : ".%u.%lu", type, (unsigned long)raw_size,
+                     library ? raw[4] : 0);
+    if (n + e >= size) break;
+    memcpy(out + n, entry, e);
+    n += e;
+  }
+  out[n == first ? start : n] = 0;
+  return n != first;
 }

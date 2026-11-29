@@ -158,6 +158,13 @@ def all(fx, results, build):
          "save": ["HELPER", "NEEDER"],
          "check": lambda c: c.same("HELPER", fx["user_helper"]) + c.missing("NEEDER") +
          ([] if not c.db() else ["CEAGLEDB should not exist"])},
+        {"name": "skip_dep", "files": [fx["helper"]],
+         "steps": wait() + open_project("needer") + press("enter") + shot("01_review") + press("enter") +
+         shot("02_done") + press("enter") + quit_app(),
+         "save": ["HELPER", "NEEDER"],
+         "check": lambda c: c.same("HELPER", fx["helper"]) + c.same("NEEDER", fx["needer"]) +
+         db_has(c.db(), "needer", "1.0.0", False, {b"NEEDER": fx["needer"]}) +
+         ([] if "helper" not in c.db() else ["helper should not be in CEAGLEDB"])},
         {"name": "notes",
          "steps": wait() + open_project("needer") + shot("01_detail") + press("zoom") + shot("02_notes") +
          press("enter", "clear") + quit_app(),

@@ -9,7 +9,7 @@
 #include "text.h"
 
 #define PATH_SIZE 160
-#define TEXT_SIZE 400
+#define TEXT_SIZE NET_PATH_SIZE
 #define KILOBYTE 1024u
 #define TITLE_SIZE 32
 
@@ -220,6 +220,7 @@ static bool execute(plan_t *plan, bool chosen)
   uint8_t number = 0, root = DB_NONE;
   for (uint8_t i = 0; i < plan->project_count; i++) {
     plan_project_t *p = &plan->projects[i];
+    if (p->flags & PROJECT_INSTALLED) continue;
     bool is_root = !strcmp(p->slug, plan->root), fresh = db_find(&db, p->slug) == DB_NONE;
     uint8_t project = db_add(&db, p->slug);
     if (project == DB_NONE) return false;
@@ -246,23 +247,18 @@ static bool execute(plan_t *plan, bool chosen)
   if (root != DB_NONE) {
     memset(db.projects[root].needs, 0, DB_NEEDS_SIZE);
     for (uint8_t i = 0; i < plan->project_count; i++)
-      if (plan->projects[i].db != root) db_set_need(&db.projects[root], plan->projects[i].db);
+      if (plan->projects[i].db != root && plan->projects[i].db != DB_NONE)
+        db_set_need(&db.projects[root], plan->projects[i].db);
   }
   save_records();
   return true;
 }
 
-bool install_project(const char *slug, bool chosen, const match_t *adopt)
+static bool get_plan(plan_t *plan)
 {
-  char path[PATH_SIZE], name[VAR_DISPLAY_SIZE];
-  plan_t *plan = &ws.plan;
   memset(plan, 0, sizeof(*plan));
-  ws_holds = WS_PLAN;
-  text_format(path, PATH_SIZE, "/api/v1/projects/%s/install?version=%s&pre=%u", slug, adopt ? adopt->version : "",
-              settings.prereleases);
-  ui_busy("Install", "Getting the list of files...");
   json_init(&json, api_install, plan);
-  uint8_t result = net_get_json(path, &json);
+  uint8_t result = net_get_json(text, &json);
   if (plan->error || (result == NET_OK && !api_install_done(plan))) {
     plan_error(plan);
     return false;
@@ -271,6 +267,36 @@ bool install_project(const char *slug, bool chosen, const match_t *adopt)
     show_net_error("Can't install", result);
     return false;
   }
+  return true;
+}
+
+static void installer_steps(const plan_t *plan)
+{
+  char name[VAR_DISPLAY_SIZE];
+  for (uint8_t i = 0; i < plan->file_count; i++) {
+    const plan_file_t *f = &plan->files[i];
+    if (!f->app || (f->type != VAR_PROGRAM && f->type != VAR_PROTECTED)) continue;
+    const char *app = plan->apps[f->app - 1];
+    var_display(name, f->type, f->name);
+    if (plan->replace >> (f->app - 1) & 1)
+      text_format(text, TEXT_SIZE,
+                  "To finish installing the app %s, quit CEagle, delete the old %s in 2nd, mem, Mem Management, Apps, "
+                  "then run prgm%s.",
+                  app, app, name);
+    else text_format(text, TEXT_SIZE, "To finish installing the app %s, quit CEagle and run prgm%s.", app, name);
+    ui_message(TONE_INFO, "One more step", text);
+  }
+}
+
+bool install_project(const char *slug, bool chosen, const match_t *adopt)
+{
+  char name[VAR_DISPLAY_SIZE];
+  plan_t *plan = &ws.plan;
+  ws_holds = WS_PLAN;
+  text_format(text, TEXT_SIZE, "/api/v1/projects/%s/install?version=%s&pre=%u", slug, adopt ? adopt->version : "",
+              settings.prereleases);
+  ui_busy("Install", "Getting the list of files...");
+  if (!get_plan(plan) || (plan_have(plan, text, TEXT_SIZE, store_raw) && !get_plan(plan))) return false;
   plan->adopting = adopt != NULL;
   if (plan_check(plan, &db, store_probe)) {
     plan_error(plan);
@@ -292,6 +318,7 @@ bool install_project(const char *slug, bool chosen, const match_t *adopt)
     text_format(text, TEXT_SIZE, adopt ? "CEagle now keeps track of %s %s and can update it." : "%s %s is installed.",
                 plan->root, plan->version);
   ui_message(TONE_OK, "Installed", text);
+  installer_steps(plan);
   return true;
 }
 

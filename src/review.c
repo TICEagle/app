@@ -44,9 +44,10 @@ static void size_text(char *out, uint32_t bytes)
 static uint8_t status(char *out, const plan_project_t *p)
 {
   const char *installed = p->db != DB_NONE ? db.projects[p->db].version : NULL;
-  if (!installed) {
-    strcpy(out, p->flags & PROJECT_PREEXISTING ? "Already on this calculator" : "New");
-    return p->flags & PROJECT_PREEXISTING ? C_MUTED : C_OK;
+  if (!installed || p->flags & PROJECT_INSTALLED) {
+    bool there = p->flags & (PROJECT_PREEXISTING | PROJECT_INSTALLED);
+    strcpy(out, there ? "Already on this calculator" : "New");
+    return there ? C_MUTED : C_OK;
   }
   if (!installed[0] || strcmp(installed, p->version)) {
     text_format(out, LINE_SIZE, installed[0] ? "Update from %s" : "Finish install", installed);

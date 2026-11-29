@@ -19,6 +19,7 @@
 #define FILENAME_MAX_LENGTH 64
 #define PLAN_MAX_PROJECTS 64
 #define PLAN_MAX_FILES 96
+#define PLAN_MAX_APPS 8
 #define URL_PATH_SIZE 160
 #define PLAN_POOL_SIZE (PLAN_MAX_FILES * (FILENAME_MAX_LENGTH + 1))
 #define SCAN_MAX 128
@@ -58,10 +59,11 @@ enum {
   FILE_ADOPT = 0x04,
   FILE_ASK = 0x08,
   FILE_RECORDED = 0x10,
-  FILE_ARCHIVED = 0x20
+  FILE_ARCHIVED = 0x20,
+  FILE_LIBLOAD = 0x40
 };
 
-enum { PROJECT_PREEXISTING = 1 };
+enum { PROJECT_PREEXISTING = 1, PROJECT_INSTALLED = 2 };
 
 enum { UPDATE_NONE, UPDATE_LATEST, UPDATE_TAKEN_DOWN, UPDATE_UNKNOWN };
 
@@ -102,6 +104,7 @@ typedef struct {
   uint8_t project;
   uint8_t type;
   uint8_t flags;
+  uint8_t app;
   uint8_t name[VAR_NAME_SIZE];
   uint32_t raw_size;
   uint8_t sha256[SHA_SIZE];
@@ -122,6 +125,9 @@ typedef struct {
   uint8_t downloads;
   uint8_t replace_asks;
   bool adopting;
+  uint8_t app_count;
+  uint8_t replace;
+  char apps[PLAN_MAX_APPS][VAR_NAME_SIZE + 1];
   char problem[VAR_DISPLAY_SIZE + SLUG_MAX + 2];
   plan_project_t projects[PLAN_MAX_PROJECTS];
   plan_file_t files[PLAN_MAX_FILES];

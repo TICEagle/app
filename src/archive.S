@@ -6,6 +6,9 @@
 	.equ	ti.ChkInRam, 0x021F98
 	.equ	ti.Arc_Unarc, 0x021448
 
+	.global	_os_FindAppStart
+	.equ	_os_FindAppStart, 0x021100
+
 	.section	.text._archive_var
 	.global	_archive_var
 	.type	_archive_var, @function

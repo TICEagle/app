@@ -41,8 +41,85 @@ static void setup(void)
   add_file(1, 2, VAR_APPVAR, false, 1000, 3);
 }
 
+static uint8_t lib_raw[] = {3, 0, 0xC0, 0xC1, 12}, app_header[] = {0x81, 0x0F, 0x00, 0x09, 0x48, 0x0B};
+static bool present = true;
+
+static uint32_t raw_probe(uint8_t type, const uint8_t *name, const uint8_t **raw)
+{
+  if (!present) return 0;
+  if (type == VAR_APP) {
+    *raw = app_header;
+    return var_app_size(app_header);
+  }
+  *raw = lib_raw;
+  return name[1] == 'A' ? sizeof(lib_raw) : 60000;
+}
+
+static void have(void)
+{
+  enum { PATH_SIZE = 600, BASE_LENGTH = 2 };
+  char path[PATH_SIZE];
+  setup();
+  strcpy(plan.apps[0], "lwIP");
+  plan.app_count = 1;
+  plan.files[0].flags |= FILE_LIBLOAD;
+  strcpy(path, "/x");
+  CHECK(plan_have(&plan, path, sizeof(path), raw_probe));
+  CHECK(!strcmp(path, "/x&have=6c774950.36.608533,4641.21.5.12"));
+
+  plan.files[0].flags &= (uint8_t)~FILE_LIBLOAD;
+  strcpy(path, "/x");
+  CHECK(plan_have(&plan, path, sizeof(path), raw_probe) && !strcmp(path, "/x&have=6c774950.36.608533,4641.21.5"));
+  plan.files[0].flags |= FILE_LIBLOAD;
+  lib_raw[3] = 0;
+  strcpy(path, "/x");
+  CHECK(plan_have(&plan, path, sizeof(path), raw_probe) && !strcmp(path, "/x&have=6c774950.36.608533,4641.21.5"));
+  lib_raw[3] = 0xC1;
+
+  strcpy(path, "/x");
+  CHECK(plan_have(&plan, path, strlen("/x&have=6c774950.36.608533") + 1, raw_probe));
+  CHECK(!strcmp(path, "/x&have=6c774950.36.608533"));
+  strcpy(path, "/x");
+  CHECK(!plan_have(&plan, path, strlen("/x&have=6c774950.36.608533"), raw_probe) && !strcmp(path, "/x"));
+  CHECK(!plan_have(&plan, path, BASE_LENGTH + 1, raw_probe) && !strcmp(path, "/x"));
+  present = false;
+  CHECK(!plan_have(&plan, path, sizeof(path), raw_probe) && !strcmp(path, "/x"));
+  present = true;
+  app_header[2] = 1;
+  plan.file_count = 0;
+  CHECK(!plan_have(&plan, path, sizeof(path), raw_probe) && !strcmp(path, "/x"));
+  app_header[2] = 0;
+
+  setup();
+  plan.file_count = 0;
+  static const uint8_t builtin[VAR_NAME_SIZE] = {0x5D, 0x00}, named[VAR_NAME_SIZE] = {0x5D, 'L', 'O', 'N', 'G', 'L'};
+  for (uint8_t i = 0; i < PLAN_MAX_FILES; i++) {
+    add_file(0, i, VAR_LIST, false, 11, 1);
+    memcpy(plan.files[i].name, i % 2 ? builtin : named, VAR_NAME_SIZE);
+  }
+  CHECK(plan_have(&plan, path, sizeof(path), raw_probe));
+  size_t n = strlen(path);
+  CHECK(n < sizeof(path) && n + strlen(",5d4c4f4e474c.1.60000") >= sizeof(path));
+  CHECK(!strncmp(path, "/x&have=5d4c4f4e474c.1.60000,5d00.1.60000,", 42));
+  CHECK(!strcmp(path + n - strlen(".1.60000"), ".1.60000"));
+
+  setup();
+  plan.projects[0].flags = PROJECT_INSTALLED;
+  plan.projects[2] = plan.projects[0];
+  strcpy(plan.projects[2].slug, "dep");
+  plan.project_count = 3;
+  CHECK(plan_check(&plan, &db, probe) == PLAN_OK && plan.projects[2].flags == PROJECT_INSTALLED);
+  char slug[8];
+  for (int i = 0; i < DB_MAX_PROJECTS - 2; i++) {
+    sprintf(slug, "x%d", i + 10);
+    db_add(&db, slug);
+  }
+  CHECK(plan_check(&plan, &db, probe) == PLAN_OK);
+}
+
 void test_plan(void)
 {
+  have();
   uint8_t sha[SHA_SIZE];
   setup();
   CHECK(plan_check(&plan, &db, probe) == PLAN_OK);

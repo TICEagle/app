@@ -11,8 +11,6 @@
 #define SETTINGS_APPVAR "CEAGLECF"
 #define SETTINGS_MAGIC 0xCE
 #define RAM_RESERVE 2048u
-#define LIBRARY_MARKER 0xC0
-#define OPTIONAL_LIBRARY_MARKER 0xC1
 #define OP1_SIZE 9
 
 settings_t settings;
@@ -20,6 +18,7 @@ static bool created;
 static void (*gc_before)(void);
 
 void archive_var(const uint8_t *op1);
+const uint8_t *os_FindAppStart(const char *name);
 
 static void var_name(char *out, const uint8_t *name)
 {
@@ -122,6 +121,12 @@ static bool reserved(uint8_t type, const uint8_t *name)
 
 uint32_t store_raw(uint8_t type, const uint8_t *name, const uint8_t **raw)
 {
+  char n[VAR_NAME_SIZE + 1];
+  if (type == VAR_APP) {
+    var_name(n, name);
+    *raw = os_FindAppStart(n);
+    return *raw ? var_app_size(*raw) : 0;
+  }
   uint8_t h = reserved(type, name) ? 0 : open_var(name, type, "r");
   if (!h) return 0;
   *raw = (const uint8_t *)ti_GetDataPtr(h) - 2;
@@ -144,7 +149,7 @@ uint8_t store_probe(uint8_t type, const uint8_t *name, const uint8_t *sha256)
     tls_sha256_digest(&sha, digest);
     if (!memcmp(digest, sha256, SHA_SIZE)) return PROBE_SAME;
   }
-  if (type == VAR_APPVAR && size >= 4 && raw[2] == LIBRARY_MARKER && raw[3] == OPTIONAL_LIBRARY_MARKER)
+  if (type == VAR_APPVAR && size >= 4 && raw[2] == VAR_LIBRARY_MARKER && raw[3] == VAR_OPTIONAL_LIBRARY_MARKER)
     return PROBE_LIBRARY;
   var_name(n, name);
   if ((type == VAR_PROGRAM || type == VAR_PROTECTED) && !strcmp(n, APP_NAME)) return PROBE_SELF;

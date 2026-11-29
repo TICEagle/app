@@ -127,6 +127,75 @@ static void install(void)
   CHECK(plan.error == PLAN_E_VERSION);
 }
 
+static char *with_tail(char *doc, const char *tail)
+{
+  doc = realloc(doc, strlen(doc) + strlen(tail) + 1);
+  strcpy(doc + strlen(doc) - 1, tail);
+  return doc;
+}
+
+static uint8_t install_error(const char *extra, const char *tail)
+{
+  static plan_t plan;
+  char *doc = with_tail(install_doc(3, extra), tail);
+  memset(&plan, 0, sizeof(plan));
+  bool ok = run(api_install, &plan, doc) && api_install_done(&plan);
+  free(doc);
+  CHECK(plan.project_count <= PLAN_MAX_PROJECTS && plan.app_count <= PLAN_MAX_APPS);
+  return ok ? PLAN_OK : plan.error;
+}
+
+static void skip_fields(void)
+{
+  static plan_t plan;
+  char *doc = with_tail(install_doc(3, ",\"app\":\"lwIP\",\"libload\":3"),
+                        ",\"installed\":[{\"slug\":\"lwip-ce\",\"version\":\"3.2.3\"},{\"slug\":\"clibs\","
+                        "\"libload\":99999999999}],\"replace\":[{\"name\":\"lwIP\",\"name_hex\":\"6c774950\","
+                        "\"type\":36}]}");
+  memset(&plan, 0, sizeof(plan));
+  CHECK(run(api_install, &plan, doc) && api_install_done(&plan));
+  CHECK(plan.file_count == 3 && plan.project_count == 4 && plan.app_count == 1 && !strcmp(plan.apps[0], "lwIP"));
+  CHECK(plan.files[2].app == 1 && plan.files[2].flags & FILE_LIBLOAD && !plan.files[0].app);
+  CHECK(!(plan.files[0].flags & FILE_LIBLOAD) && plan.replace == 1);
+  CHECK(!strcmp(plan.projects[2].slug, "lwip-ce") && !strcmp(plan.projects[2].version, "3.2.3"));
+  CHECK(plan.projects[2].flags == PROJECT_INSTALLED && plan.projects[3].flags == PROJECT_INSTALLED);
+  CHECK(!strcmp(plan.projects[3].slug, "clibs") && !plan.projects[3].version[0] && !plan.projects[0].flags);
+  free(doc);
+
+  memset(&plan, 0, sizeof(plan));
+  CHECK(!run(
+      api_install, &plan,
+      "{\"installed\":[{\"slug\":\"graphx\",\"version\":\"12.0.0\"}],\"files\":[{\"slug\":\"graphx\","
+      "\"version\":\"12.0.0\",\"name_hex\":\"4641\",\"type\":21,\"archived\":true,\"raw_url\":"
+      "\"/api/v1/dl/graphx/12.0.0/F.8xv?format=raw\",\"raw_size\":40,\"raw_sha256\":\"a3b1c2d4e5f60718293a4b5c6d7e8f9"
+      "0a1b2c3d4e5f60718293a4b5c6d7e8f90\"}]}"));
+  CHECK(plan.error == PLAN_E_INVALID);
+
+  CHECK(install_error("", ",\"installed\":[{\"slug\":\"graphx\",\"version\":\"12.0.0\"}]}") == PLAN_E_INVALID);
+  CHECK(install_error("", ",\"installed\":[{\"slug\":\"BAD SLUG\"}]}") == PLAN_E_INVALID);
+  CHECK(install_error("", ",\"installed\":[{\"version\":\"1.0.0\"}]}") == PLAN_E_INVALID);
+  CHECK(install_error("", ",\"installed\":[{\"slug\":\"x\",\"version\":\"1.0.0-a-prerelease-tag-too-long\"}]}") ==
+        PLAN_E_VERSION);
+  CHECK(install_error(",\"app\":\"NINECHARS\"", "}") == PLAN_E_INVALID);
+  CHECK(install_error(",\"app\":\"\"", "}") == PLAN_E_INVALID);
+  CHECK(install_error(",\"app\":\"a\\nb\"", "}") == PLAN_E_INVALID);
+  CHECK(install_error(",\"libload\":256", "}") == PLAN_E_INVALID);
+  CHECK(install_error(",\"libload\":99999999999999999999999", "}") == PLAN_E_INVALID);
+  CHECK(install_error(",\"libload\":-1", "}") == PLAN_E_INVALID);
+  CHECK(install_error(",\"libload\":3", ",\"replace\":[{\"name\":\"waytoolongname\"}]}") == PLAN_E_INVALID);
+  CHECK(install_error("", ",\"replace\":[],\"installed\":[]}") == PLAN_OK);
+
+  char tail[8192];
+  size_t n = (size_t)sprintf(tail, ",\"replace\":[");
+  for (int i = 0; i <= PLAN_MAX_APPS; i++) n += (size_t)sprintf(tail + n, "%s{\"name\":\"APP%d\"}", i ? "," : "", i);
+  sprintf(tail + n, "]}");
+  CHECK(install_error("", tail) == PLAN_E_INVALID);
+  n = (size_t)sprintf(tail, ",\"installed\":[");
+  for (int i = 0; i < 300; i++) n += (size_t)sprintf(tail + n, "%s{\"slug\":\"dep%d\"}", i ? "," : "", i);
+  sprintf(tail + n, "]}");
+  CHECK(install_error("", tail) == PLAN_E_TOO_MANY_PROJECTS);
+}
+
 static char *tree_doc(int projects, int files_each, int name_length)
 {
   size_t n = 0;
@@ -213,7 +282,9 @@ static void hostile(void)
   static scan_t scan;
   static const json_handler_t handlers[] = {api_install, api_list, api_detail, api_updates, api_lookup};
   void *args[] = {&plan, &list, &d, &u, &scan};
-  char *doc = install_doc(4, ",\"main\":true");
+  char *doc = with_tail(install_doc(4, ",\"main\":true,\"app\":\"lwIP\",\"libload\":3"),
+                        ",\"installed\":[{\"slug\":\"lwip-ce\",\"version\":\"3.2.3\"}],\"replace\":[{\"name\":"
+                        "\"lwIP\"}]}");
   size_t n = strlen(doc);
   char *copy = malloc(n + 1);
   db_add(&db, "gdash");
@@ -395,6 +466,7 @@ void test_api(void)
   list_and_detail();
   calculator_view();
   install();
+  skip_fields();
   max_install();
   updates();
   versions();

@@ -54,4 +54,13 @@ void test_var(void)
   uint8_t theta[VAR_NAME_SIZE] = {'A', 0x5B, 'B', 'C', 'D', 'E', 'F', 'G'};
   var_display(out, VAR_PROGRAM, theta);
   CHECK(!strcmp(out, "A@BCDEFG"));
+  CHECK(var_name_length(VAR_LIST, l1n) == 2 && var_name_length(VAR_LIST, nn) == 3);
+  CHECK(var_name_length(VAR_STRING, s0) == 2 && var_name_length(VAR_PROGRAM, theta) == VAR_NAME_SIZE);
+  CHECK(var_name_length(VAR_APPVAR, a) == 5);
+  uint8_t lwip[] = {0x81, 0x0F, 0x00, 0x09, 0x48, 0x0B}, wide[] = {0x81, 0x0F, 0x01, 0x00, 0x00, 0x00},
+          edge[] = {0x81, 0x0F, 0x00, 0xFF, 0xFE, 0xF5}, past[] = {0x81, 0x0F, 0x00, 0xFF, 0xFE, 0xF6},
+          other[] = {0x80, 0x0F, 0x00, 0x09, 0x48, 0x0B};
+  CHECK(var_app_size(lwip) == 608533);
+  CHECK(var_app_size(edge) == VAR_SIZE_MAX);
+  CHECK(!var_app_size(wide) && !var_app_size(past) && !var_app_size(other));
 }
