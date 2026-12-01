@@ -22,7 +22,7 @@
 
 detail_t detail;
 
-static const char *const kind_names[] = {"Unknown", "TI-BASIC", "ASM or C", "Library", "AppVar"};
+static const char *const kind_names[] = {"Unknown", "TI-BASIC", "ASM or C", "Library", "AppVar", "Python"};
 
 static bool load(const char *slug)
 {

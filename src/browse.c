@@ -19,12 +19,12 @@
 #define VISIBLE ((UI_FOOTER - LIST_Y) / ROW_H)
 #define NAME_X 12
 #define EMPTY_Y 104
-#define KINDS 5
+#define KINDS 6
 #define CATEGORIES 9
 
-static const char *const kind_filters[KINDS] = {"", "basic", "asm", "library", "appvar"};
-static const char *const kind_labels[KINDS] = {"All", "BASIC", "ASM/C", "Libraries", "AppVars"};
-static const char *const kind_tags[] = {"", "BASIC", "ASM/C", "Library", "AppVar"};
+static const char *const kind_filters[KINDS] = {"", "basic", "asm", "library", "appvar", "python"};
+static const char *const kind_labels[KINDS] = {"All", "BASIC", "ASM/C", "Libraries", "AppVars", "Python"};
+static const char *const kind_tags[] = {"", "BASIC", "ASM/C", "Library", "AppVar", "Python"};
 static const char *const category_filters[CATEGORIES] = {
     "", "games", "math", "science", "study", "programming", "graphics", "utilities", "other"};
 static const char *const category_labels[CATEGORIES] = {"All",         "Games",    "Math",      "Science", "Study",

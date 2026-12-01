@@ -19,7 +19,7 @@
 
 static const char *const cap_names[] = {"flash_write", "delete_vars", "ram_reset", "usb",
                                         "network",     "inline_asm",  "link"};
-static const char *const kind_names[] = {"basic", "asm", "library", "appvar"};
+static const char *const kind_names[] = {"basic", "asm", "library", "appvar", "python"};
 static const char hex_digits[] = "0123456789ABCDEF";
 static const char sha_digits[] = "0123456789abcdef";
 

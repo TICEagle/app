@@ -47,6 +47,10 @@ static void list_and_detail(void)
   CHECK(strlen(list.items[0].name) == LIST_NAME_SIZE - 1);
   CHECK(!strcmp(list.items[0].latest, "1.2.0") && !list.items[1].latest[0]);
   CHECK(list.items[1].kind == KIND_LIBRARY);
+  project_list_t python = {0};
+  CHECK(run(api_list, &python,
+            "{\"projects\":[{\"slug\":\"snake\",\"kind\":\"python\"},{\"slug\":\"next\",\"kind\":\"rust\"}]}"));
+  CHECK(python.count == 2 && python.items[0].kind == KIND_PYTHON && python.items[1].kind == KIND_UNKNOWN);
   project_list_t bad = {0};
   CHECK(!run(api_list, &bad, "{\"projects\":[{\"slug\":\"BAD SLUG\"}]}"));
   project_list_t odd = {0};
