@@ -16,8 +16,8 @@ defaults:
 env:
   CEDEV_URL: https://github.com/CE-Programming/toolchain/releases/download/v15.0/CEdev-Linux.tar.gz
   CEDEV_SHA256: 85f4794a617b134249a9cba8a084414e86e16d2a68377b1d72ace30c636dbdf9
-  LWIP_URL: https://github.com/cagscalclabs/lwip-ce/releases/download/v3.2.3/lwip.zip
-  LWIP_SHA256: 60ed7b6afe42a27964c8aa83afee2b65cfa5eeafc3522a9cf6c9707fb7619d5f
+  LWIP_URL: https://github.com/cagscalclabs/lwip-ce/releases/download/v3.3.0/lwip.zip
+  LWIP_SHA256: 5b51dc00854f3b8209da36e290c166162dfdd389442b7d4a3e755656f878f2cc
   CLANG_FORMAT_VERSION: 23.1.5
 
 jobs:
