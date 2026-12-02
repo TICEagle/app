@@ -3,13 +3,13 @@ import hashlib
 import fixtures as f
 import seed
 
-LETTER_KEYS = dict(zip("abcdefghijklmnopqrstuvwxyz ", ["math", "apps", "prgm", "inv", "sin", "cos", "tan", "pow", "sq",
-                                                       "comma", "lpar", "rpar", "div", "log", "7", "8", "9", "mul",
-                                                       "ln", "4", "5", "6", "sub", "sto", "1", "2", "0"]))
+LETTER_KEYS = dict(zip("abcdefghijklmnopqrstuvwxyz ", ["math", "apps", "prgm", "recip", "sin", "cos", "tan", "power",
+                                                       "square", "comma", "lparen", "rparen", "div", "log", "7", "8",
+                                                       "9", "mul", "ln", "4", "5", "6", "sub", "sto", "1", "2", "0"]))
 
 
 def wait():
-    return ["delay|700", "hashWait|idle"]
+    return ["delay|700", "idle|"]
 
 
 def press(*keys):
@@ -36,11 +36,15 @@ def type_text(text):
 
 
 def search(text):
-    return ["key|y="] + wait() + type_text(text) + press("enter")
+    return ["key|yequ"] + wait() + type_text(text) + press("enter")
 
 
 def open_project(text):
     return search(text) + press("enter")
+
+
+def start_app():
+    return ["press|apps", "press|2"]
 
 
 def quit_app():
@@ -79,12 +83,12 @@ def all(fx, results, build):
     return [
         {"name": "browse",
          "steps": wait() + shot("01_list") + press("down", "down") + shot("02_moved") + press("window") +
-         shot("03_basic") + press("window", "window", "window", "window") + search("multi") + shot("04_search") +
+         shot("03_basic") + press("window", "window", "window", "window", "window") + search("multi") + shot("04_search") +
          press("enter") + shot("05_detail") + press("clear", "zoom") + shot("06_installed") + press("clear", "trace") +
          shot("07_settings") + press("clear") + quit_app(),
          "check": lambda c: [] if not c.db() else ["CEAGLEDB should not exist"]},
         {"name": "relaunch",
-         "steps": wait() + quit_app() + ["action|launch"] + wait() + shot("01_started_again") + open_project("hello") +
+         "steps": wait() + quit_app() + start_app() + wait() + shot("01_started_again") + open_project("hello") +
          press("enter") + shot("02_done") + press("enter") + quit_app(),
          "save": ["HELLO"],
          "check": lambda c: c.same("HELLO", fx["hello"]) + db_has(c.db(), "hello", "1.0.0")},
@@ -179,7 +183,7 @@ def all(fx, results, build):
          "check": lambda c: c.missing("HUGE") + c.missing("HUGE00") + ([] if not c.db() else ["CEAGLEDB should not exist"])},
         {"name": "self_update",
          "steps": wait() + open_project("ceagle") + press("enter") + shot("01_confirm") + press("enter") +
-         shot("02_done") + press("enter") + quit_app(),
+         shot("02_updated") + ["key|enter", "delay|2000"],
          "save": ["CEAGLE"],
          "check": lambda c: self_updated(c, build / "bin/CEAGLE.8xp")},
         {"name": "files64",

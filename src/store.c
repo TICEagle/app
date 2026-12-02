@@ -1,3 +1,4 @@
+#include <appinst.h>
 #include <fileioc.h>
 #include <string.h>
 #include <ti/error.h>
@@ -18,7 +19,6 @@ static bool created;
 static void (*gc_before)(void);
 
 void archive_var(const uint8_t *op1);
-const uint8_t *os_FindAppStart(const char *name);
 
 static void var_name(char *out, const uint8_t *name)
 {
@@ -124,7 +124,7 @@ uint32_t store_raw(uint8_t type, const uint8_t *name, const uint8_t **raw)
   char n[VAR_NAME_SIZE + 1];
   if (type == VAR_APP) {
     var_name(n, name);
-    *raw = os_FindAppStart(n);
+    *raw = appinst_find_app(n);
     return *raw ? var_app_size(*raw) : 0;
   }
   uint8_t h = reserved(type, name) ? 0 : open_var(name, type, "r");
@@ -152,7 +152,7 @@ uint8_t store_probe(uint8_t type, const uint8_t *name, const uint8_t *sha256)
   if (type == VAR_APPVAR && size >= 4 && raw[2] == VAR_LIBRARY_MARKER && raw[3] == VAR_OPTIONAL_LIBRARY_MARKER)
     return PROBE_LIBRARY;
   var_name(n, name);
-  if ((type == VAR_PROGRAM || type == VAR_PROTECTED) && !strcmp(n, APP_NAME)) return PROBE_SELF;
+  if ((type == VAR_PROGRAM || type == VAR_PROTECTED) && !strcmp(n, APP_PROGRAM)) return PROBE_SELF;
   return PROBE_DIFFERENT;
 }
 

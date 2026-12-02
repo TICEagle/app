@@ -31,6 +31,9 @@ bool uninstall_project(uint8_t project, bool ask);
 void show_net_error(const char *title, uint8_t result);
 const char *cap_label(uint8_t bit);
 bool review_plan(const plan_t *plan);
+bool apps_install(const plan_t *plan);
+bool apps_payload(const plan_file_t *f, const uint8_t **payload, size_t *length);
+void quit(void);
 #ifdef CEAGLE_TEST
 void test_log(const char *tag);
 #endif

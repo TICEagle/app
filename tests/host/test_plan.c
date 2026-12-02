@@ -117,14 +117,30 @@ static void have(void)
   CHECK(plan_check(&plan, &db, probe) == PLAN_OK);
 }
 
+static void ram_peak_counts_archived_files_before_ram_files(void)
+{
+  setup();
+  plan.file_count = 0;
+  add_file(0, 0, VAR_PROTECTED, false, 2643, 1);
+  add_file(0, 1, VAR_APPVAR, true, 65202, 2);
+  add_file(0, 2, VAR_APPVAR, true, 65202, 3);
+  add_file(1, 3, VAR_PROTECTED, false, 39940, 4);
+  CHECK(plan_check(&plan, &db, probe) == PLAN_OK);
+  CHECK(plan.ram_needed == PLAN_RAM_RESERVE + 2 * PLAN_VAR_OVERHEAD + 65202);
+  plan.files[3].raw_size = 65000;
+  CHECK(plan_check(&plan, &db, probe) == PLAN_OK);
+  CHECK(plan.ram_needed == PLAN_RAM_RESERVE + 4 * PLAN_VAR_OVERHEAD + 2643 + 65000);
+}
+
 void test_plan(void)
 {
+  ram_peak_counts_archived_files_before_ram_files();
   have();
   uint8_t sha[SHA_SIZE];
   setup();
   CHECK(plan_check(&plan, &db, probe) == PLAN_OK);
   CHECK(plan.downloads == 3 && plan.download_bytes == 65000);
-  CHECK(plan.ram_needed == PLAN_RAM_RESERVE + 3 * PLAN_VAR_OVERHEAD + 1000 + 60000);
+  CHECK(plan.ram_needed == PLAN_RAM_RESERVE + 2 * PLAN_VAR_OVERHEAD + 60000);
   CHECK(plan.archive_needed == 64000 + 2 * PLAN_VAR_OVERHEAD);
 
   setup();

@@ -6,7 +6,7 @@
 #include "ui.h"
 
 #define TRANSPARENT 0xFF
-#define IDLE_MARK 0x07
+#define IDLE_MARK 0xFE
 #define LINE_MAX 80
 #define ELLIPSIS "..."
 #define BRAND "CEagle"

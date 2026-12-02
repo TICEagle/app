@@ -17,7 +17,7 @@ CEAGLE = Path(__file__).resolve().parents[3]
 API_DIR = Path(os.environ.get("CEAGLE_API_DIR", CEAGLE / "api"))
 SCRATCH = Path(os.environ.get("CEAGLE_TEST_DIR", "/tmp/ceagle-app-test"))
 API_ADDRESS = ("127.0.0.1", 8094)
-PROXY_ADDRESS = ("192.168.84.1", 8092)
+PROXY_ADDRESS = ("127.0.0.1", 8092)
 DATABASE = "postgres://ceagle:ceagle@localhost:5434/ceagle_app?sslmode=disable"
 GARAGE_KEY = re.compile(r"GARAGE_DEFAULT_(ACCESS|SECRET)_KEY: (\S+)")
 TOTP_STEP = 30
@@ -135,7 +135,7 @@ class Api:
                 "description": "", "license": "MIT", "source_url": "", "parent": parent}
         self.json("POST", "/api/v1/projects", body, cookie=cookie, ok=(201, 409))
 
-    def publish(self, cookie, slug, version, files, dependencies=None, notes=""):
+    def publish(self, cookie, slug, version, files, dependencies=None, notes="", approve=None):
         status, data, _ = self.request("GET", f"/api/v1/projects/{slug}/releases/{version}", cookie=cookie)
         if status in (404, 410) and self.request("GET", f"/api/v1/projects/{slug}")[0] == 404:
             return None
@@ -158,6 +158,11 @@ class Api:
             release, _ = self.json("GET", f"/api/v1/projects/{slug}/releases/{version}", cookie=cookie)
             if release["status"] == "published":
                 return release
+            if release["status"] == "held" and approve:
+                binary, rules = approve
+                self.admin(binary, "approve", str(release["id"]), *rules)
+                approve = None
+                continue
             if release["status"] in ("held", "rejected"):
                 raise RuntimeError(f"{slug} {version} is {release['status']}: {release.get('reason')}")
             time.sleep(0.2)

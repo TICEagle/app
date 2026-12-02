@@ -230,16 +230,17 @@ static bool execute(plan_t *plan, bool chosen)
       root = project;
       if (chosen) db.projects[project].flags &= (uint8_t)~DB_AUTO;
     }
-    for (uint8_t j = 0; j < plan->file_count; j++) {
-      plan_file_t *f = &plan->files[j];
-      if (f->project != i || f->flags & FILE_SKIP) continue;
-      if (f->flags & FILE_DOWNLOAD && !download(plan, f, ++number)) {
-        drop_empty(project);
-        save_records();
-        return false;
+    for (uint8_t pass = 0; pass < PLAN_PASSES; pass++)
+      for (uint8_t j = 0; j < plan->file_count; j++) {
+        plan_file_t *f = &plan->files[j];
+        if (!plan_in_pass(f, i, pass) || f->flags & FILE_SKIP) continue;
+        if (f->flags & FILE_DOWNLOAD && !download(plan, f, ++number)) {
+          drop_empty(project);
+          save_records();
+          return false;
+        }
+        db_set_file(&db, project, f->type, f->name, f->sha256);
       }
-      db_set_file(&db, project, f->type, f->name, f->sha256);
-    }
     remove_stale(plan, i, project);
     strcpy(db.projects[project].version, p->version);
     save_records();
@@ -273,9 +274,11 @@ static bool get_plan(plan_t *plan)
 static void installer_steps(const plan_t *plan)
 {
   char name[VAR_DISPLAY_SIZE];
+  const uint8_t *payload;
+  size_t length;
   for (uint8_t i = 0; i < plan->file_count; i++) {
     const plan_file_t *f = &plan->files[i];
-    if (!f->app || (f->type != VAR_PROGRAM && f->type != VAR_PROTECTED)) continue;
+    if (!f->app || (f->type != VAR_PROGRAM && f->type != VAR_PROTECTED) || apps_payload(f, &payload, &length)) continue;
     const char *app = plan->apps[f->app - 1];
     var_display(name, f->type, f->name);
     if (plan->replace >> (f->app - 1) & 1)
@@ -312,11 +315,12 @@ bool install_project(const char *slug, bool chosen, const match_t *adopt)
     return false;
   }
   if (!space_ok(plan) || !confirmed(plan) || !execute(plan, chosen)) return false;
-  if (!strcmp(plan->root, "ceagle"))
-    strcpy(text, "CEagle was updated. Quit and start it again to use the new version.");
-  else
-    text_format(text, TEXT_SIZE, adopt ? "CEagle now keeps track of %s %s and can update it." : "%s %s is installed.",
-                plan->root, plan->version);
+  if (apps_install(plan)) {
+    ui_message(TONE_OK, "CEagle updated", "CEagle was updated. Start it again with the apps key.");
+    quit();
+  }
+  text_format(text, TEXT_SIZE, adopt ? "CEagle now keeps track of %s %s and can update it." : "%s %s is installed.",
+              plan->root, plan->version);
   ui_message(TONE_OK, "Installed", text);
   installer_steps(plan);
   return true;

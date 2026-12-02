@@ -7,16 +7,16 @@ CEagle installs programs on your TI-84 Plus CE straight from [ceagle.cc](https:/
 | What | Why |
 | --- | --- |
 | A TI-84 Plus CE | |
-| [arTIfiCE](https://yvantt.github.io/arTIfiCE/) on OS 5.5.1 and newer | CEagle is an assembly program, and OS 5.5.1 and newer only run assembly programs through the arTIfiCE jailbreak |
+| [arTIfiCE](https://yvantt.github.io/arTIfiCE/) on OS 5.5.1 and newer | The CEagle installer is an assembly program, and OS 5.5.1 and newer only run assembly programs through the arTIfiCE jailbreak |
 | A USB Ethernet adapter on an OTG cable, or the lwIP-CE Wi-Fi bridge | The network |
-| [lwIP-CE](https://github.com/cagscalclabs/lwip-ce) 3.0 | The network stack. Follow its [getting started guide](https://cagscalclabs.github.io/lwip-ce/getting-started.html) and run its installer, `prgmINSTALL`, once |
+| [lwIP-CE](https://github.com/cagscalclabs/lwip-ce) 3.2.3 or newer | The network stack. Follow its [getting started guide](https://cagscalclabs.github.io/lwip-ce/getting-started.html) and run its installer, `prgmINSTALL`, once |
 | The [CE C libraries](https://tiny.cc/clibs) (`clibs.8xg`) | CEagle and lwIP-CE both need them |
 
 ## Install
 
-Send `CEAGLE.8xp` to your calculator, plug in the network adapter and run `prgmCEAGLE` from the home screen. CEagle gets a network address on its own; the first start can take a few seconds.
+Send `CEAGLE.8xp` to your calculator and run `prgmCEAGLE` from the home screen once. It installs the CEagle app, and you can delete `CEAGLE` afterwards. Plug in the network adapter and open CEagle with the apps key. CEagle gets a network address on its own; the first start can take a few seconds. CEagle updates itself and quits when it did; open it again with the apps key.
 
-On OS 5.5.1 and newer the calculator refuses to run assembly programs like CEagle. Install [arTIfiCE](https://yvantt.github.io/arTIfiCE/) first and start CEagle through it.
+On OS 5.5.1 and newer the calculator refuses to run assembly programs like the installer. Install [arTIfiCE](https://yvantt.github.io/arTIfiCE/) first and run `prgmCEAGLE` through it.
 
 To update CEagle itself, install the project `ceagle` from inside CEagle, then quit and start it again.
 
@@ -32,7 +32,7 @@ The five labels at the bottom of the screen belong to the five keys under the sc
 | Review | up and down to look through the projects an install needs, enter to install, clear to cancel |
 | Installed | enter to update the selected project, del to uninstall it, zoom (labelled Find) to look for programs you sent yourself, clear to go back |
 | Found | up and down to choose, enter to let CEagle keep track of that program, clear to go back |
-| Settings | enter to turn pre-releases on and off |
+| Settings | enter to turn pre-releases on and off, clear to go back |
 
 In a text field, alpha switches between letters and digits, del erases, enter confirms and clear empties the field or cancels. Clear also stops a download at any moment.
 
@@ -52,13 +52,13 @@ CEagle keeps its list of installed projects in the appvar `CEAGLEDB` and its set
 
 ## Building
 
-You need the [CE C toolchain](https://github.com/CE-Programming/toolchain) with lwIP-CE 3.0 installed into it, so that `lwip.h` and its library are found.
+You need the [CE C toolchain](https://github.com/CE-Programming/toolchain) with lwIP-CE 3.2.3 installed into it, so that `lwip.h` and its library are found, and [CE_app_tools](https://github.com/alessiodam/CE_app_tools) next to this repository's parent folder (or `make APP_TOOLS=path`).
 
 ```sh
 make
 ```
 
-This builds `bin/CEAGLE.8xp`. The host unit tests need `clang` and OpenSSL's `libcrypto`:
+This builds the app `bin/CEagle.8ek` and the installer `bin/CEAGLE.8xp`. The host unit tests need `clang` and OpenSSL's `libcrypto`:
 
 ```sh
 make -C tests/host

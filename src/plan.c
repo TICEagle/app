@@ -49,9 +49,27 @@ static uint8_t classify(plan_t *plan, db_t *db, plan_file_t *f, var_probe_t prob
   return PLAN_OK;
 }
 
+bool plan_in_pass(const plan_file_t *f, uint8_t project, uint8_t pass)
+{ return f->project == project && (f->flags & FILE_ARCHIVED ? 0 : 1) == pass; }
+
+static uint32_t ram_peak(const plan_t *plan)
+{
+  uint32_t resident = 0, peak = 0;
+  for (uint8_t i = 0; i < plan->project_count; i++)
+    for (uint8_t pass = 0; pass < PLAN_PASSES; pass++)
+      for (uint8_t j = 0; j < plan->file_count; j++) {
+        const plan_file_t *f = &plan->files[j];
+        if (!(f->flags & FILE_DOWNLOAD) || !plan_in_pass(f, i, pass)) continue;
+        resident += PLAN_VAR_OVERHEAD;
+        uint32_t during = resident + f->raw_size;
+        if (!(f->flags & FILE_ARCHIVED)) resident = during;
+        if (during > peak) peak = during;
+      }
+  return peak;
+}
+
 uint8_t plan_check(plan_t *plan, db_t *db, var_probe_t probe)
 {
-  uint32_t largest_archived = 0;
   uint16_t new_files = 0;
   uint8_t new_projects = 0;
   plan->ram_needed = PLAN_RAM_RESERVE;
@@ -72,14 +90,9 @@ uint8_t plan_check(plan_t *plan, db_t *db, var_probe_t probe)
     if (!(f->flags & FILE_DOWNLOAD)) continue;
     plan->downloads++;
     plan->download_bytes += f->raw_size;
-    plan->ram_needed += PLAN_VAR_OVERHEAD;
-    if (!(f->flags & FILE_ARCHIVED)) plan->ram_needed += f->raw_size;
-    else {
-      plan->archive_needed += f->raw_size + PLAN_VAR_OVERHEAD;
-      if (f->raw_size > largest_archived) largest_archived = f->raw_size;
-    }
+    if (f->flags & FILE_ARCHIVED) plan->archive_needed += f->raw_size + PLAN_VAR_OVERHEAD;
   }
-  plan->ram_needed += largest_archived;
+  plan->ram_needed += ram_peak(plan);
   if (db->project_count + new_projects > DB_MAX_PROJECTS || db->file_count + new_files > DB_MAX_FILES)
     return plan->error = PLAN_E_DB_FULL;
   return PLAN_OK;

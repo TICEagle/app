@@ -3,6 +3,8 @@
 #include <lwip/core/mem.h>
 #endif
 
+#include <stdlib.h>
+
 #include "app.h"
 #include "net.h"
 #include "store.h"
@@ -32,6 +34,13 @@ void test_log(const char *tag)
   }
 }
 #endif
+
+void quit(void)
+{
+  net_stop();
+  ui_end();
+  exit(0);
+}
 
 static void cleaning_up(void) { ui_busy("Archive", "Cleaning up archive memory..."); }
 
@@ -64,7 +73,5 @@ int main(void)
 #ifdef CEAGLE_TEST
   test_log("quit");
 #endif
-  net_stop();
-  ui_end();
-  return 0;
+  quit();
 }

@@ -5,7 +5,7 @@ from server import CEAGLE, SCRATCH
 
 FIXTURES = SCRATCH / "fixtures"
 TREE_DEPS = 63
-RAM_FILLER = 25000
+RAM_FILLER = 64000
 HUGE_PARTS = 47
 FILES64 = 63
 NEEDER_NOTES = ("Calls **helper** now.\n\n- Starts faster\n- Fixed a crash when the list is empty\n"
@@ -60,11 +60,14 @@ def fixtures():
     return fx
 
 
+INSTALLER_RULES = ["boot_flash", "protected_port"]
+
+
 def base(api, fx, binary):
     alice = api.user("alice", 1)
     api.admin(binary, "promote", "alice")
     api.project(alice, "ceagle", "asm", "The CEagle app itself.")
-    api.publish(alice, "ceagle", "1.0.0", [(fx["ceagle"], "main")])
+    api.publish(alice, "ceagle", "1.0.0", [(fx["ceagle"], "main")], approve=(binary, INSTALLER_RULES))
     api.project(alice, "testlib", "library", "A LibLoad library for tests.")
     api.publish(alice, "testlib", "5.0.0", [(fx["testlib"], "main")])
     api.project(alice, "libuser", "asm", "Uses testlib and USB.")

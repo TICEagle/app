@@ -53,14 +53,17 @@ static bool load(void)
 
 static void draw_strip(void)
 {
-  int x = UI_PAD;
+  int x = UI_PAD, used = 1;
+  for (uint8_t i = 0; i < KINDS; i++) used += ui_width(kind_labels[i]);
+  int gap = (UI_WIDTH - 2 * UI_PAD - used) / (KINDS - 1);
+  if (gap > STRIP_GAP) gap = STRIP_GAP;
   for (uint8_t i = 0; i < KINDS; i++) {
     if (i == kind) {
       int w = ui_bold(x, STRIP_Y, C_FG, kind_labels[i], UI_WIDTH);
       ui_fill(x, LIST_Y - 2 - TAB_LINE, w, TAB_LINE, C_FG);
       x += w;
     } else x += ui_text(x, STRIP_Y, C_MUTED, kind_labels[i], UI_WIDTH);
-    x += STRIP_GAP;
+    x += gap;
   }
 }
 
